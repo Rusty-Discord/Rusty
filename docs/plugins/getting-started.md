@@ -1,136 +1,140 @@
 # Getting started
 
-## A script plugin
+This page takes you from nothing to a plugin running on your phone. It uses the [plugin template](https://github.com/dariussbezy/rusty-plugin-template), which needs only Node.js. Building inside the Rusty repository works too, see [Inside the Rusty repository](#inside-the-rusty-repository).
 
-A script plugin is a folder under `plugins/` with a manifest and an entry:
+## What you need
 
-```text
-plugins/hello-world/
-  manifest.ts
-  src/index.ts
+- Node.js 20 or newer (`node --version`).
+- Git.
+- A phone with Rusty installed (Android or iOS).
+- For the fast reload loop on Android: `adb` (Android platform-tools) and USB debugging on.
+- An editor with TypeScript support (VS Code works out of the box with the template's `tsconfig.json`).
+
+## 1. Make your repository from the template
+
+On GitHub, open https://github.com/dariussbezy/rusty-plugin-template and press **Use this template**, or:
+
+```sh
+gh repo create my-rusty-plugins --template dariussbezy/rusty-plugin-template --public --clone
+cd my-rusty-plugins
+npm install
 ```
 
-`manifest.ts` exports a `Phoenix.Manifest`:
+The template holds one plugin and everything to build it:
+
+```text
+my-rusty-plugins/
+  plugins/
+    hello-rusty/
+      manifest.ts        what the plugin is: description, version, author, permissions
+      src/index.ts       the code, run once when the plugin starts
+  types/phoenix.d.ts     the `phoenix` API types, copied from Rusty
+  build.mjs              bundles every plugin to dist/<name>.js and writes dist/index.json
+  tsconfig.json
+  package.json
+  .github/workflows/     builds on every push and publishes a release with external.json
+```
+
+One repository can hold any number of plugins: one folder each under `plugins/`. The folder name is the plugin's name: lowercase letters, digits, `-` and `_`, at most 64 characters.
+
+## 2. Read the plugin
+
+`plugins/hello-rusty/manifest.ts` exports the plugin's manifest. The build writes it as the `// @` lines that open the bundle, which Rusty reads without running the plugin:
 
 ```ts
 export default {
-  description: "Says hello when Discord connects",
-  version: "0.1.0",
+  description: "Says hello when Discord connects, and adds /hello",
+  version: "1.0.0",
   author: "You <123456789012345678> (https://github.com/you \"GitHub\")",
   permissions: ["gateway"],
 } satisfies Phoenix.Manifest;
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `description`, `version`, `author` | Shown on Browse and in the plugin sheet. `author` takes the [contributor format](repositories.md#authors). |
-| `permissions` | What `phoenix` reaches: `gateway`, `discord`, `http`, `messages`, `hooks`, `native`. See [API overview](api-overview.md). |
-| `platform` | `mobile`, `desktop`, `android`, `ios`, ... Omit to run everywhere. |
-| `enabled: false` | Stays off until the user turns it on. |
-| `warning` | Shown before the user installs it. |
-| `minSunbird` | The oldest loader it runs on, like `2026.11.27`. |
+Every field is in [Manifest and permissions](manifest.md).
 
-`src/index.ts` runs once when the plugin starts. There is no `start`/`stop` pair: the file is the start, and `phoenix.onUnload` is the stop.
+`plugins/hello-rusty/src/index.ts` runs once when the plugin starts. There is no `start`/`stop` pair: the file's top level is the start, and `phoenix.onUnload` is the stop.
 
 ```ts
 const settings = phoenix.settings.define({
-  greeting: {
-    type: "text",
-    title: "Greeting",
-    default: "Hello from Rusty",
+  greeting: { type: "text", title: "Greeting", default: "Hello from Rusty" },
+  toast: { type: "switch", title: "Show a toast on connect", default: true },
+});
+
+phoenix.on(phoenix.gateway.ready, (ready) => {
+  phoenix.log.info(`${settings.greeting}, ${ready.user.username}`);
+  if (settings.toast) phoenix.ui.toast(settings.greeting);
+});
+
+phoenix.commands.register({
+  name: "hello",
+  description: "Shows the greeting only to you",
+  execute: (_args, ctx) => {
+    ctx.reply(settings.greeting);
   },
 });
 
-phoenix.on(phoenix.gateway.ready, () => {
-  phoenix.log.info(settings.greeting);
-});
-
-phoenix.onUnload(() => {
-  phoenix.log.info("bye");
-});
+phoenix.onUnload(() => phoenix.log.info("bye"));
 ```
 
-Build it into one file with the repository's bundler (esbuild on `PATH`, or `ESBUILD=path/to/esbuild`), which writes the manifest as the `// @` lines that open the bundle:
+## 3. Build
 
 ```sh
-node web/tools/bundle-plugins.ts --out dist hello-world
+npm run build          # every plugin
+npm run build hello-rusty
+npm run check          # type-check against types/phoenix.d.ts
 ```
 
-Install the `.js` on your phone with **Plugins > Advanced > Install from file**, or serve it from a [repository](repositories.md).
+`dist/hello-rusty.js` is the plugin. `dist/index.json` lists every built plugin with its SHA-256, in the format Rusty's repositories use (see [Repositories](repositories.md)).
 
-Notes:
+## 4. Put it on the phone
 
-- QuickJS runs plugins: there is no DOM, no `setTimeout` (use `await phoenix.sleep(ms)`), and no Node APIs.
-- `fetch` is `phoenix.fetch` and needs `http`.
-- Read settings when you need them (`settings.greeting`), never cache them: the user can change them at any time.
+Pick one:
 
-## A component plugin
+- **From a file**: copy `dist/hello-rusty.js` to the phone, then **Settings > Rusty > Plugins**, the gear (**Advanced**) > **Install from file**.
+- **From a link**: push to GitHub. The template's workflow publishes a release with the bundles and `external.json`, so in **Advanced > Add repository** you type `you/my-rusty-plugins` and install from **Browse**.
 
-A component plugin is a Rust crate in the `plugins/` workspace, built as a `cdylib`:
+Turn the plugin on, then open **Settings > Rusty > Console** to read its log lines.
 
-```toml
-[package]
-name              = "hello-world"
-version           = "0.1.0"
-edition.workspace = true
-publish.workspace = true
+## 5. The fast loop (Android)
 
-[lib]
-crate-type = [ "cdylib" ]
+Rusty's debug shell takes a new build of a plugin and reloads it in well under a second, without reinstalling anything.
 
-[dependencies]
-sunbird-sdk = { workspace = true }
-```
+1. On the phone: **Settings > Rusty > Developer Mode** on. It opens a debug shell on the phone's `127.0.0.1:4242`. Turn it off when you're done: anything on the phone's loopback can use it.
+2. With the phone on USB: `adb forward tcp:4242 tcp:4242`.
+3. After each change: `npm run reload hello-rusty`. It builds the plugin and sends it to `PUT /plugins/hello-rusty`.
 
-`#[sunbird_sdk::plugin]` on the `impl Plugin` sets up the world, the bindings and the manifest:
-
-```rust
-use sunbird::plugin::{gateway::{Filter, Payload, subscribe}, log::{self, Level}};
-use sunbird_sdk::Event;
-
-struct HelloWorld;
-
-#[sunbird_sdk::plugin(
-   grants: [gateway],
-   description: "Says hello when Discord connects",
-   version: "0.1.0",
-   author: "You <123456789012345678>",
-)]
-impl Plugin for HelloWorld {
-   async fn init() -> Result<(), String> {
-      let all = Filter { channel: None, guild: None, author: None };
-      subscribe(0, Event::Ready.name(), all)?;
-      Ok(())
-   }
-
-   async fn gateway_event(_tag: u32, payload: &Payload) {
-      if payload.event() == Event::Ready.name() {
-         log::write(Level::Info, "hello from Rusty");
-      }
-   }
-}
-```
-
-| Macro field | Meaning |
-| --- | --- |
-| `grants` | `gateway`, `rewrite`, `discord_read`, `discord_write`, `http`, `messages`, `native`. Each adds its `with-*` world, so the component imports only what it may use. |
-| `platform` | Like the script manifest's. |
-| `tags`, `settings` | Hook tags and a settings schema; see `crates/sdk-macros/src/lib.rs`. |
-| `description`, `version`, `author`, `enabled` | Like the script manifest's. |
-
-Build it with the same bundler, which runs `plugin-pack` for Rust plugins: it compiles for `wasm32-unknown-unknown`, shrinks the module with binaryen's `wasm-opt`, wraps it as a component and prints its manifest:
+`npm run logs` prints the console (`GET /logs`). The same shell answers `POST /eval` with JavaScript to try a call before you put it in the plugin:
 
 ```sh
-node web/tools/bundle-plugins.ts --out dist hello-world
+curl -s -X POST --data 'phoenix.platform' http://127.0.0.1:4242/eval
 ```
 
-`dist/hello-world.wasm` installs like a script plugin. See `plugins/call-timer` and `plugins/clear-urls` for complete examples.
+On iOS there is no `adb forward`: install from a file or a repository, and reload with **Settings > Rusty > Reload Plugins**.
 
-## Trying it on a phone
+## Rules of the runtime
 
-1. Build the plugin.
-2. Put the `.js` or `.wasm` on the phone, or serve it from a repository.
-3. **Settings > Rusty > Plugins > Advanced > Install from file**, then turn it on.
-4. Read its log in **Rusty > Console**.
+- QuickJS runs plugins (ES2023). There is no DOM, no `window`, no `setTimeout` or `setInterval` (use `await phoenix.sleep(ms)`), no `URLSearchParams`, and no Node APIs. Check a web global in the debug shell before you use it.
+- `fetch` is `phoenix.fetch` and needs the `http` permission. Discord's API is `phoenix.discord` and needs `discord`.
+- Read settings when you need them (`settings.greeting`), never copy them at startup: the user can change them at any time.
+- Callbacks run off Discord's UI thread, so what you draw lands a moment after the screen it belongs to.
+- A plugin that throws at the top level fails to start: the error is in the console.
 
-Check Android and iOS separately: the hosts differ, and a plugin that works on one can fail on the other.
+## Inside the Rusty repository
+
+Rusty's own plugins live in `plugins/<name>/` of https://github.com/dariussbezy/Rusty with the same `manifest.ts` and `src/index.ts`. The repository's bundler builds them:
+
+```sh
+node web/tools/bundle-plugins.ts --out dist hello-rusty      # esbuild on PATH, or ESBUILD=path/to/esbuild
+```
+
+On Windows, `.\scripts\dev.ps1 -HotReload hello-rusty` builds and hot-reloads a plugin over adb, `-Logs` shows the console and `-Eval "<js>"` runs a snippet. Plugins in the repository type-check with `plugins/tsconfig.json`.
+
+## A component plugin instead
+
+A Rust plugin is a crate in the Rusty repository's `plugins/` workspace, built by the same bundler into `dist/<name>.wasm`. See [Component plugins](component-plugins.md).
+
+## Next
+
+- [API reference](api-reference.md) for everything `phoenix` has.
+- [Settings](settings.md) and [Pages](pages.md) for UI.
+- [Repositories and publishing](repositories.md) to share it, and the [community repository](https://github.com/dariussbezy/rusty-community-plugins) to list it for everyone.

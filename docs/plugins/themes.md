@@ -1,6 +1,8 @@
-# Theme plugins
+# Themes, icons, emoji and fonts
 
-A theme plugin adds color themes and icon packs to Rusty's **Themes** screen, like a Valenced theme plugin. It is a script plugin that calls `phoenix.themePacks.register` and needs no permissions.
+Rusty's **Themes** screen (**Settings > Rusty > Themes**) has four cards, like Valenced's: Colors, Fonts, Icons and Emojis. A theme plugin adds color themes, icon packs and emoji packs to it. It is a script plugin that calls `phoenix.themePacks.register` and needs no permissions. Fonts work differently (see [Fonts](#fonts)), and Desktop Phoenix has CSS themes of its own (see [Desktop Phoenix](#desktop-phoenix)).
+
+The whole API is `phoenix.themePacks.register({ colors?, iconPacks?, emojiPacks? })` and `phoenix.themePacks.clear()`.
 
 ```ts
 // manifest.ts
@@ -60,7 +62,7 @@ phoenix.themePacks.register({
 | Icon pack field | Meaning |
 | --- | --- |
 | `id`, `name` | Like a color theme's. |
-| `icons` | Discord's icon names (see `docs/phoenix-356207.md` for the `ic_mana_*` list) to `https://` images, at most 2000. |
+| `icons` | Discord's icon names (`ic_mana_*`: the names in the [API reference](api-reference.md#conventions-used-below) and `manaIcons` in `docs/phoenix-356207.json`) to `https://` images, at most 2000. |
 
 `register` throws on an invalid id, an out-of-range value or a link that isn't `https://`, so check the console after loading.
 
@@ -87,3 +89,47 @@ phoenix.themePacks.register({
 ```
 
 Rusty draws each emoji in messages, reactions and names as the pack's picture, inline like a custom emoji. A picture that doesn't exist draws nothing, so name every file the way `naming` says.
+
+## Fonts
+
+Phones have no font packs from plugins. **Themes > Fonts** offers Discord's gg sans, the phone's own font, or a `.ttf`/`.otf` file the user imports; fonts apply after Discord restarts. A plugin can drive the same choice on mobile:
+
+```ts
+if (phoenix.ui.importFont && (await phoenix.ui.importFont())) {
+  await phoenix.ui.setDefaultFont?.("imported"); // or "system", or "discord"
+}
+```
+
+`importFont` opens the file picker and saves the font for the plugin, resolving `false` on cancel. `setDefaultFont` applies to text drawn from then on; text already on screen changes once Discord restarts (`phoenix.ui.restart?.()` on Android).
+
+On Desktop Phoenix, `phoenix.fonts` swaps Discord's fonts for installed ones:
+
+```ts
+if (phoenix.fonts?.supported()) {
+  phoenix.log.info(phoenix.fonts.list().join(", "));
+  phoenix.fonts.set({ main: "Inter", mono: "JetBrains Mono" });
+}
+```
+
+Unloading the plugin brings Discord's fonts back.
+
+## Desktop Phoenix
+
+Desktop Phoenix doesn't use `themePacks`. It reads `.theme.css` (or `.theme.json`) files from its themes folder, setting `--bg-primary`, `--bg-secondary`, `--bg-tertiary`, `--bg-elevated`, `--accent-color`, `--text-normal`, `--text-muted`, `--ui-border-color` and `--radius-scale`. A plugin reaches them through `phoenix.themes`:
+
+```ts
+if (phoenix.themes?.supported()) {
+  phoenix.themes.setCss(`:root { --accent-color: #2bb3d9; --bg-primary: #0e1a24; }`);
+}
+```
+
+`list()` and `apply(id)` pick a file from the folder, `setCss(css)` applies bundled text, `reload()` re-reads the applied file, `clear()` brings back Discord's colors and `openThemesDir()` opens the folder. Component plugins reach the same themes and fonts through the `appearance` interface; `plugins/desktop-themes` in the Rusty repository is a complete one.
+
+## Checklist for a theme plugin
+
+1. No permissions in the manifest.
+2. Every `id` uses letters, digits, `-` and `_`, unique within the plugin.
+3. Every image link is `https://` and loads in a browser.
+4. Icon names are Phoenix's `ic_mana_*` names; a name Phoenix doesn't have changes nothing.
+5. After installing, open **Rusty > Console**: `register` throws on anything invalid and says why.
+6. Pick each theme and pack on the phone, on Android and iOS, before publishing.
