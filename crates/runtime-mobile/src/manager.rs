@@ -13,7 +13,7 @@ use std::{
 /// Rusty Manager's package.
 pub const PACKAGE: &str = "dev.dariussbezy.rusty.manager";
 /// Where Rusty Manager is downloaded from.
-pub const RELEASES: &str = "https://github.com/dariussbezy/rusty-manager/releases/latest";
+pub const RELEASES: &str = "https://github.com/Rusty-Discord/rusty-manager/releases/latest";
 /// What the update banner says to do.
 pub const HINT: &str = "update it in Rusty Manager";
 
