@@ -1,6 +1,21 @@
-# Repositories
+# Repositories and publishing
 
-A repository is one JSON index served over `https://`. Users add it under **Plugins > Advanced > Repositories** by URL, or by `owner/repo` for a GitHub repository whose latest release carries `external.json`. Its URL is its identity. Rusty reads two index formats.
+A repository is one JSON index served over `https://`. Users add it under **Settings > Rusty > Plugins**, the gear (**Advanced**) > **Add repository**, by:
+
+- an index URL (`https://example.com/plugins/index.json`; a URL that isn't an index is tried again with `/index.json` added),
+- `owner/repo` or `https://github.com/owner/repo`, which stands for `https://github.com/owner/repo/releases/latest/download/external.json`.
+
+Its URL is its identity. Repositories higher in the list win when two serve the same plugin name, and each installed plugin updates only from the repository it came from. Rusty reads two index formats.
+
+## Ways to publish
+
+| Way | Who reviews it | Users add |
+| --- | --- | --- |
+| [rusty-community-plugins](https://github.com/Rusty-Discord/rusty-community-plugins): open a pull request with your plugin's source | Maintainers, plus CI checks | `Rusty-Discord/rusty-community-plugins` (or `https://rusty-discord.github.io/rusty-community-plugins/index.json`) |
+| Your own repository from [rusty-plugin-template](https://github.com/Rusty-Discord/rusty-plugin-template): every push to `main` publishes a release with the bundles and `external.json` | You | `you/your-repo` |
+| Any static host serving an index and the files | You | The index URL |
+
+The community repository is the place for plugins meant for everyone: it's reviewed, and its CI checks every submission (see its CONTRIBUTING). Your own repository is for plugins you iterate on fast or don't want reviewed.
 
 ## Rusty's format
 
@@ -30,6 +45,16 @@ A JSON array, one entry per plugin:
 | `format` | `js` or `wasm`. Guessed from `url` when missing. |
 | `author`, `contributors` | See [Authors](#authors). |
 | `version` | Shown on Browse. |
+
+### Newer Rusty builds
+
+Rusty builds after the plugin-repos change (branch `claude/plugin-repos-8b0556`, not on `main` yet) also read:
+
+- an index object, `{ "name": "My Repository", "description": "...", "plugins": [ ...entries ] }`, whose `name` is what Rusty calls the repository;
+- per entry, Valenced-style `channels` (`{ "latest": "1.1.0", "beta": "1.2.0-beta.1" }`) pointing at `versions` (`{ "1.1.0": { "url": "...", "sha256": "..." } }`), so users can pick a channel or hold a version;
+- per entry, `"type": "theme"` (or a `theme` tag) for theme plugins, which Browse lists with themes.
+
+Older builds read only the array, so keep serving an array until everyone has updated. Those builds also add the community repository by default.
 
 ## Valenced's format
 

@@ -21,6 +21,20 @@ const settings = phoenix.settings.define({
 });
 ```
 
+| Type | Value | Notes |
+| --- | --- | --- |
+| `switch` | `boolean` | |
+| `text` | `string` | `multiline: true` edits over several lines (desktop only for now). |
+| `secret` | `string` | Shown masked, and scrubbed from the plugin's console lines. |
+| `select` | one option's `value` | Rows with a checkmark; defaults to the first option. Assigning `settings.key = "value"` moves the checkmark without calling `onChange`. |
+| `multiselect` | `value[]` | Any number of options, read in the listed order; defaults to none. |
+| `number` | `number` | |
+| `button` | none | `onPress()` runs when pressed. |
+| `notice` | none | Read-only text; `variant: "danger"` emphasizes it. |
+| `heading` | none | Starts a titled group (phones; desktop shows it as a notice). See [Groups](#groups). |
+
+Every type takes `title` and an optional `description`; value types take `default` and `onChange(value)`.
+
 - Read `settings.color` when you need it. Don't copy it into a variable at startup.
 - `onChange(value)` runs when the user changes a setting.
 - A credential the user gives the plugin (an API key for another service) must use `type: "secret"`: Rusty scrubs it from every console line.

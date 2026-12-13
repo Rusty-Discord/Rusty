@@ -1,6 +1,6 @@
 # API overview
 
-The full reference is the source: `crates/runtime/phoenix.d.ts` for script plugins and `wit/*.wit` for component plugins. This page says what each part is for and what it needs.
+One page to find the right part of the API. Every member, with signatures and examples, is in the [API reference](api-reference.md) (script plugins) and [Component plugins](component-plugins.md) (WIT). The sources of truth are `crates/runtime/phoenix.d.ts` and `wit/*.wit`.
 
 ## Script plugins: `phoenix`
 
@@ -9,9 +9,10 @@ The full reference is the source: `crates/runtime/phoenix.d.ts` for script plugi
 | `phoenix.log` | `debug`/`info`/`warn`/`error` lines in **Rusty > Console**. | - |
 | `phoenix.storage` | Per-plugin JSON storage: `get`, `set`, `delete`, `keys`. Written to disk on every change. | - |
 | `phoenix.settings.define(schema)` | The plugin's settings page. Types: `switch`, `text`, `secret`, `select`, `multiselect`, `number`, `button`, `notice`, and `heading` to start a titled group. See [Settings](settings.md). | - |
+| `phoenix.fonts`, `phoenix.themes`, `phoenix.spotify` | Desktop Phoenix only: installed fonts, `.theme.css` themes, Spotify tweaks. See [Themes](themes.md). | - |
 | `phoenix.themePacks` | Color themes and icon packs for the Themes screen. See [Theme plugins](themes.md). | - |
 | `phoenix.onUnload(fn)` | Runs when the plugin is turned off, reloaded or removed. | - |
-| `phoenix.sleep(ms)` | Waits, at most an hour. QuickJS has no `setTimeout`. | - |
+| `phoenix.sleep(ms)` | Waits, at most an hour. Works on every version; newer builds also have `setTimeout`. | - |
 | `phoenix.platform` | `android`, `ios`, `windows`, `linux` or `macos`. | - |
 | `phoenix.commands.register` | Slash commands. Return text to send it, or use `ctx.reply` to show text only to the user. | - |
 | `phoenix.ui` | Header and composer buttons, message accessories, member and channel decorations, menus and dialogs (`choose`), pages built from Discord's components (`openPage({ root })`, see [Pages](pages.md)), and `toast(text)`. The raw view tree needs `hooks`. | - |
@@ -24,7 +25,7 @@ The full reference is the source: `crates/runtime/phoenix.d.ts` for script plugi
 | `phoenix.bridge` | Raw host modules and view tree. | `hooks` |
 | `phoenix.native` | The plugin's own native library, after the user accepts a warning. | `native` |
 
-Permissions are listed in the manifest's `permissions`. Anything left out is missing (`undefined`) or throws.
+Permissions are listed in the manifest's `permissions`. Anything left out is missing (`undefined`) or throws. The runtime also takes `rewrite`, `discord-read` and `discord-write`, finer parts of `gateway` and `discord`; see [Manifest and permissions](manifest.md#permissions).
 
 ## Component plugins: WIT interfaces
 
