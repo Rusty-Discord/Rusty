@@ -61,6 +61,7 @@ mod plugin_platform;
 pub mod remote;
 pub mod repos;
 pub mod store;
+pub mod telemetry;
 pub mod traffic;
 pub mod update;
 pub mod wasm;

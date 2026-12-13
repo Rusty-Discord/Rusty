@@ -463,6 +463,9 @@ pub fn observe_request(
       path: path.split('?').next().unwrap_or(path),
       bytes: body.len(),
    });
+   if crate::telemetry::blocks(method, path) {
+      return Observed::Now(RequestAction::Drop);
+   }
    let matched = matching_request_hooks(method, path);
    if matched.is_empty() {
       return Observed::Now(RequestAction::Pass);
