@@ -46,6 +46,16 @@ A JSON array, one entry per plugin:
 | `author`, `contributors` | See [Authors](#authors). |
 | `version` | Shown on Browse. |
 
+### Newer Rusty builds
+
+Rusty builds after the plugin-repos change (branch `claude/plugin-repos-8b0556`, not on `main` yet) also read:
+
+- an index object, `{ "name": "My Repository", "description": "...", "plugins": [ ...entries ] }`, whose `name` is what Rusty calls the repository;
+- per entry, Valenced-style `channels` (`{ "latest": "1.1.0", "beta": "1.2.0-beta.1" }`) pointing at `versions` (`{ "1.1.0": { "url": "...", "sha256": "..." } }`), so users can pick a channel or hold a version;
+- per entry, `"type": "theme"` (or a `theme` tag) for theme plugins, which Browse lists with themes.
+
+Older builds read only the array, so keep serving an array until everyone has updated. Those builds also add the community repository by default.
+
 ## Valenced's format
 
 Rusty also reads a Valenced repository's `index.json`, so one repository can serve both mods' users:

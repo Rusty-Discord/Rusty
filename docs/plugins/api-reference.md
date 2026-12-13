@@ -18,6 +18,7 @@ Conventions used below:
 | `phoenix.log.debug/info/warn/error(...args)` | - | all | Lines in **Rusty > Console** (and `GET /logs` of the debug shell). Values of `secret` settings are replaced with `[redacted]`. |
 | `phoenix.sleep(ms)` | - | all | Promise that resolves after `ms`, at most one hour. Use it instead of `setTimeout`. |
 | `phoenix.onUnload(fn)` | - | all | Runs when the plugin is turned off, reloaded or removed. Stop loops and undo state here. |
+| `setTimeout`, `setInterval`, `clearTimeout`, `clearInterval` (globals) | - | all | Newer builds only (from the plugin-repos change). Each plugin's timers are its own and stop when it unloads; callbacks must be functions; intervals run at most every 10 ms. Prefer `phoenix.sleep`, which every version has. |
 
 ```ts
 let running = true;

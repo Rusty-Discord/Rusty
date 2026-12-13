@@ -113,7 +113,7 @@ On iOS there is no `adb forward`: install from a file or a repository, and reloa
 
 ## Rules of the runtime
 
-- QuickJS runs plugins (ES2023). There is no DOM, no `window`, no `setTimeout` or `setInterval` (use `await phoenix.sleep(ms)`), no `URLSearchParams`, and no Node APIs. Check a web global in the debug shell before you use it.
+- QuickJS runs plugins (ES2023). There is no DOM, no `window`, no `URLSearchParams`, and no Node APIs. Wait with `await phoenix.sleep(ms)`: it works on every Rusty version (`setTimeout`/`setInterval` arrive with newer builds, see the [API reference](api-reference.md#core)). Check a web global in the debug shell before you use it.
 - `fetch` is `phoenix.fetch` and needs the `http` permission. Discord's API is `phoenix.discord` and needs `discord`.
 - Read settings when you need them (`settings.greeting`), never copy them at startup: the user can change them at any time.
 - Callbacks run off Discord's UI thread, so what you draw lands a moment after the screen it belongs to.

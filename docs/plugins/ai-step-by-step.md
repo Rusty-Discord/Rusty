@@ -4,11 +4,11 @@ Read this page if you are an AI model asked to write or port a Rusty plugin. Do 
 
 Facts to remember the whole time:
 
-1. Rusty is NOT React Native. There is no `react`, no `react-native`, no Metro, no `findByProps`, no `window`, no `document`, no `setTimeout`, no Node.js. Importing any of them breaks the plugin.
+1. Rusty is NOT React Native. There is no `react`, no `react-native`, no Metro, no `findByProps`, no `window`, no `document`, no Node.js. Importing any of them breaks the plugin.
 2. The only API is the global object `phoenix`. Its types are in `types/phoenix.d.ts` (in the Rusty repository: `crates/runtime/phoenix.d.ts`).
 3. A plugin is two files: `plugins/<name>/manifest.ts` and `plugins/<name>/src/index.ts`.
 4. Code in `src/index.ts` runs once, top to bottom, when the plugin starts. Cleanup goes in `phoenix.onUnload(() => { ... })`.
-5. To wait, use `await phoenix.sleep(ms)`. Never `setTimeout`.
+5. To wait, use `await phoenix.sleep(ms)`. Do not use `setTimeout`: older Rusty versions don't have it.
 6. Never read, log, store or send a token, a password or an `authorization` header. Never send a message or request the user did not ask for.
 
 ## Step 1: write down what the plugin must do
