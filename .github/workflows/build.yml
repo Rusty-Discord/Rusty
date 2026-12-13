@@ -4,7 +4,7 @@ name: build
 # is also Rusty's update site (crates/runtime/src/update.rs, ASSETS).
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
   workflow_dispatch:
 permissions:
   contents: write
@@ -108,8 +108,10 @@ jobs:
           if-no-files-found: error
 
   release:
-    # Only main publishes; other branches are test builds (artifacts only).
-    if: github.ref == 'refs/heads/main'
+    # main publishes the stable release; beta publishes a prerelease, which
+    # Rusty Manager offers only with "Beta builds" on. Other branches are
+    # test builds (artifacts only).
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta'
     needs: [ios, android, patcher]
     runs-on: ubuntu-latest
     steps:
@@ -133,10 +135,18 @@ jobs:
           cat site/version.json
           echo "VERSION=$version" >> "$GITHUB_ENV"
       # Tagged with the loader version, which every commit makes unique.
+      # A beta is a prerelease that never becomes "latest", so stable users
+      # and the in-app updater (releases/latest) never get it.
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh release create "v$VERSION" site/*
-          --repo "${{ github.repository }}" --target "${{ github.sha }}"
-          --latest --title "Rusty $VERSION"
-          --notes "iOS and Android loaders, the APK patcher and update files for ${{ github.sha }}"
+        shell: bash
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/beta" ]; then
+            flags=(--prerelease --latest=false --title "Rusty $VERSION (beta)")
+          else
+            flags=(--latest --title "Rusty $VERSION")
+          fi
+          gh release create "v$VERSION" site/* \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            "${flags[@]}" \
+            --notes "iOS and Android loaders, the APK patcher and update files for ${{ github.sha }}"
