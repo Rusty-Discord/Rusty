@@ -1,0 +1,82 @@
+# Rusty
+
+> Rusty is a Discord client mod for Android and iOS that runs inside Phoenix, Discord's native Rust client. It adds plugins (TypeScript on QuickJS, or Rust compiled to WebAssembly), color themes, fonts, icon and emoji packs, Valenced-style plugin repositories, a plugin scanner and Block Telemetry. It is a fork of Sunbird, licensed EUPL-1.2, and not affiliated with Discord.
+
+Plugins reach the app only through the `phoenix` global typed in crates/runtime/phoenix.d.ts; Valenced (React Native) plugins must be ported. Rusty Manager installs it on Android; iOS uses a sideloaded IPA.
+
+## User guide
+
+- [Rusty user guide](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/README.md): Rusty is a Discord client mod for Android and iOS.
+- [Features](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/features.md)
+- [Install on Android](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/install-android.md): Rusty is installed by Rusty Manager, an app that downloads the Discord build Rusty supports, patches Rusty into it on your phone, signs it and installs it.
+- [Install on iOS](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/install-ios.md): iOS apps can only be sideloaded, so Rusty comes as an IPA you sign and install yourself.
+- [Plugins and repositories](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/addons.md): The first card is Block Telemetry, Rusty's built-in privacy switch (see below).
+- [Updating plugins](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/updating-plugins.md): Plugins update inside the app on Android and iOS; you never reinstall Rusty for a plugin update.
+- [Themes](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/themes.md): Color themes recolor Discord's surfaces (chats, DMs, the server list) and Rusty's pages.
+- [Updating Rusty](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/updating.md): Rusty's version is shown in Settings > Rusty, like `2026.12.13.1452-0e9df12`: the date and time it was built, then the commit.
+- [Safety, Terms of Service and privacy](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/safety.md): Any client modification is against Discord's Terms of Service, so using Rusty always carries some risk to your account.
+- [Common issues and recovery](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/troubleshooting.md): If a plugin breaks Discord, Settings > Rusty > Enter Recovery Mode, then close Discord completely and open it again: that start runs with every plugin off.
+- [Support](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/support.md): Remove private messages, emails and anything that looks like a token before you share a screenshot or a log.
+
+## Plugin development
+
+- [Rusty plugin development](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/README.md): Rusty runs plugins inside Phoenix, Discord's native Rust client, on Android and iOS (and on Desktop Phoenix for Windows, Linux and macOS).
+- [Getting started](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/getting-started.md): This page takes you from nothing to a plugin running on your phone.
+- [The plugin template](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/template.md): https://github.com/Rusty-Discord/rusty-plugin-template is the starting point for script plugins.
+- [Manifest and permissions](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/manifest.md): A script plugin's `manifest.ts` exports a `Phoenix.Manifest` as its default export.
+- [Lifecycle and cleanup](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/lifecycle.md): There is no `preInit`/`init`/`start`/`stop` split as on Valenced: Rusty's hooks are already in place when the top level runs.
+- [Testing and debugging](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/testing.md): `build` fails on what Rusty's install scanner would block, and prints what it would only note.
+- [API overview](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api-overview.md): One page to find the right part of the API.
+- [API reference](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api-reference.md): The reference is split into one page per part of `phoenix`, each with every member, its permission, types, an example and pitfalls: start at api/README.md.
+- [Settings, storage and cleanup](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/settings.md): `phoenix.settings.define` draws the plugin's page in Rusty > Plugins > (plugin) > Settings with Discord's own rows and returns an object whose properties read the current values:
+- [Pages with Discord's components](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/pages.md): A plugin can open a page of its own, built from the same components Discord's settings use: titled groups of rows, switch, checkbox and radio rows, rows with an arrow or a value, and Discord's buttons.
+- [Themes, icons, emoji and fonts](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/themes.md): Rusty's Themes screen (Settings > Rusty > Themes) has four cards, like Valenced's: Colors, Fonts, Icons and Emojis.
+- [Component plugins (Rust and WebAssembly)](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/component-plugins.md): A component plugin is Rust compiled to a WebAssembly component.
+- [Publishing](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/publishing.md): Three ways, from most reviewed to least:
+- [Repositories and publishing](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/repositories.md): A repository is one JSON index served over `https://`.
+- [Shared code without a cross-plugin API](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/shared-code.md): Rusty plugins are isolated: each runs in its own context, sees only its own storage, and can't call another plugin.
+- [Safety](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/safety.md): Rusty drops Discord's own analytics and client metrics uploads (`/science`, `/metrics`, `/track`) before they leave, and nothing else.
+- [Porting from Valenced](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/porting-with-ai.md): This page is for a person or an AI assistant porting a Valenced plugin to Rusty.
+- [Valenced migration reference](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/valenced-migration.md): Everything a Valenced plugin uses, and what to write on Rusty instead.
+- [Step by step for AI models](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/ai-step-by-step.md): Read this page if you are an AI model asked to write or port a Rusty plugin.
+
+## Plugin API reference
+
+- [API reference](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/README.md): One page per part of the `phoenix` global (script plugins) and one for the WIT interfaces (component plugins).
+- [Core: platform, log, onUnload](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/core.md): No permission needed.
+- [Timers: sleep, setTimeout, setInterval](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/timers.md): No permission needed.
+- [Settings: `phoenix.settings.define`](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/settings.md): No permission needed.
+- [Storage: `phoenix.storage`](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/storage.md): No permission needed.
+- [UI: `phoenix.ui`](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/ui.md): No permission needed, except the raw view tree (Bridge and raw view tree, `hooks`).
+- [Commands: `phoenix.commands`](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/commands.md): No permission needed.
+- [Gateway: events, hooks, dispatch](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/gateway.md): Needs `gateway` (`rewrite`, included in `gateway`, is what lets `before` change or drop events).
+- [Stores: `phoenix.stores.sql`](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/stores.md): Needs `gateway`.
+- [Discord API: `phoenix.discord`](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/discord.md): Needs `discord`.
+- [Messages: `phoenix.messages`](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/messages.md): Needs `messages`.
+- [Fetch: `phoenix.fetch`](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/fetch.md): Needs `http`.
+- [Theme packs and desktop look](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/theme-packs.md): No permission needed.
+- [Bridge and raw view tree](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/bridge.md): Needs `hooks` (which also implies `gateway`, `discord`, `http` and `messages`).
+- [Native: `phoenix.native`](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/native.md): Needs `native`, and the user's consent: a plugin asking for it shows a warning first, and `phoenix.native` is missing until the user accepts.
+- [WIT interfaces (component plugins)](https://github.com/Rusty-Discord/Rusty/blob/main/docs/plugins/api/wit.md): Component plugins (Rust compiled to WebAssembly) reach Rusty through the `sunbird:plugin@0.1.0` package in `wit/`.
+
+## Core development
+
+- [Core development](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/README.md): How Rusty itself works, for people changing the loader, the runtime, the patcher or the settings UI.
+- [Loader](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/loader.md): `crates/loader` builds `libphoenix.so` (Android), `libphoenix.dylib` (iOS) and the desktop libraries.
+- [Patcher](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/patcher.md): `crates/patcher` patches Discord's Android split APKs and decrypted iOS IPAs.
+- [Runtime](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/runtime.md): `crates/runtime` is the plugin runtime every platform shares.
+- [Mobile UI ops and the capture tool](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/ui-ops.md): Phoenix's guest describes the screen as batches of UI ops sent to the native host through `GuestHost.applyOps` (Android) or the iOS host callbacks.
+- [Repositories and updates](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/repositories-updates.md): At start, Rusty fetches the repositories and compares each installed plugin's file with what its channel points to.
+- [Theming](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/theming.md): Phoenix draws everything from UI-op batches, so a color theme recolors the colors in every batch before the host sees it, and an icon pack swaps `res://` icons for its own images.
+- [Recovery](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/recovery.md): Discord's own bug reporter (screenshot or shake) is off unless the user turns on Developer > Discord bug reports.
+- [Build, CI and releases](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/build-release.md): AGENTS.md has the full setup (Nix on Linux, the Windows toolchain, iOS on macOS).
+- [Contributing](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/contributing.md): The rules for code changes are in CONTRIBUTING.md and AGENTS.md; this page is the short path.
+- [License](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/license.md): Rusty is licensed under the European Union Public Licence, version 1.2 (EUPL-1.2), the license of Sunbird, which Rusty is a fork of.
+- [Code of conduct](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/code-of-conduct.md): Rusty's repositories, issues, pull requests and Discord server are for building and using Rusty.
+
+## Optional
+
+- [Plugin API types](https://github.com/Rusty-Discord/Rusty/blob/main/crates/runtime/phoenix.d.ts): the source of truth for every `phoenix` member.
+- [WIT interfaces](https://github.com/Rusty-Discord/Rusty/tree/main/wit): the component plugin API.
+- [Phoenix schema](https://github.com/Rusty-Discord/Rusty/blob/main/docs/phoenix-356207.md): views, props, host modules and icons of Discord build 356207.
+- [AGENTS.md](https://github.com/Rusty-Discord/Rusty/blob/main/AGENTS.md): crates, build and debug loops, host facts and code style.

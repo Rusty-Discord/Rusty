@@ -1,0 +1,18 @@
+# GitHub Pages (Jekyll) settings for the docs site, built from this folder on main.
+title: Rusty
+description: Docs for Rusty, a Discord client mod for Android and iOS running inside Phoenix.
+theme: jekyll-theme-cayman
+plugins:
+  - jekyll-relative-links
+  - jekyll-optional-front-matter
+  - jekyll-readme-index
+  - jekyll-titles-from-headings
+relative_links:
+  enabled: true
+  collections: false
+titles_from_headings:
+  enabled: true
+  strip_title: false
+include:
+  - llms.txt
+  - llms-full.txt

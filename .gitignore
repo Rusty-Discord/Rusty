@@ -58,6 +58,16 @@
 !docs/phoenix-*.md
 !docs/plugins/
 !docs/plugins/*.md
+!docs/plugins/api/
+!docs/plugins/api/*.md
+!docs/guide/
+!docs/guide/*.md
+!docs/core/
+!docs/core/*.md
+!docs/README.md
+!docs/_config.yml
+!docs/llms.txt
+!docs/llms-full.txt
 
 !wit/
 !wit/*.wit
