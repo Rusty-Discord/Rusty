@@ -97,6 +97,12 @@ fn at(source: &str, line: usize, column: usize) -> At {
    let Some(line) = line.checked_sub(WRAPPER_LINES).filter(|&line| line > 0) else {
       return At::Nowhere;
    };
+   // The wrapper's opening shares the source's first line.
+   let column = if line == 1 {
+      column.saturating_sub(super::WRAP_OPEN.len()).max(1)
+   } else {
+      column
+   };
    source.split('\n').nth(line - 1).map_or(At::End, |text| {
       At::Line {
          line,
