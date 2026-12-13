@@ -51,10 +51,10 @@ const LIST_FILE: &str = "repos.json";
 /// Sunbird's own plugin catalog, which every install starts with as a
 /// repository the user may remove.
 pub const SUNBIRD_PLUGINS: &str = "https://assets.sunbird.tools/plugins/index.json";
-/// Rusty's community repository (`dariussbezy/rusty-community-plugins`),
+/// Rusty's community repository (`Rusty-Discord/rusty-community-plugins`),
 /// which every install starts with as a repository the user may remove.
 pub const COMMUNITY_PLUGINS: &str =
-   "https://raw.githubusercontent.com/dariussbezy/rusty-community-plugins/main/index.json";
+   "https://raw.githubusercontent.com/Rusty-Discord/rusty-community-plugins/main/index.json";
 /// The repositories an install starts with, and their names until their
 /// indexes load.
 pub const DEFAULTS: [(&str, &str); 2] = [
@@ -1294,7 +1294,7 @@ mod tests {
          fallback_label("https://plugins.dariussbezy.fun/rusty/index.json"),
          "plugins.dariussbezy.fun/rusty"
       );
-      assert_eq!(fallback_label(COMMUNITY_PLUGINS), "dariussbezy/rusty-community-plugins");
+      assert_eq!(fallback_label(COMMUNITY_PLUGINS), "Rusty-Discord/rusty-community-plugins");
       assert_eq!(label(SUNBIRD_PLUGINS), "Sunbird Plugins");
    }
 

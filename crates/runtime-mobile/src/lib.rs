@@ -46,7 +46,7 @@ pub fn relaunch() -> Result<(), String> {
 }
 /// The Discord channel each new Rusty IPA is posted in, as a link Discord
 /// opens itself. iOS has no in-app installer, so its updates come from there.
-pub const IPA_CHANNEL: &str = "discord://-/channels/IPA_GUILD/IPA_CHANNEL";
+pub const IPA_CHANNEL: &str = "discord://-/channels/1580856681770917928/1581611873961513021";
 
 /// Takes the user to where a new Rusty comes from on iOS: the IPA channel,
 /// inside Discord. GitHub only when Discord can't open it.
