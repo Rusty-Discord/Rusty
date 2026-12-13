@@ -98,7 +98,7 @@ Turn the plugin on, then open **Settings > Rusty > Console** to read its log lin
 ## 5. The edit loop
 
 1. Change the code, then `npm run check` and `npm run build <name>`.
-2. Put the new `dist/<name>.js` on the phone and install it again (**Advanced > Install from file**). It replaces the installed copy and starts the new one.
+2. Put the new `dist/<name>.js` on the phone and install it again (**Advanced > Install from file**). It replaces the installed copy and starts the new one. Or push to your repository made from the template: its release updates, and Rusty offers the new version on Browse (raise `version` each time).
 3. Read **Settings > Rusty > Console**. Its prompt runs JavaScript with every permission, which is the quickest way to try a call before you put it in a plugin (it shows an expression's value; log what a promise resolves to):
 
    ```js
@@ -107,7 +107,9 @@ Turn the plugin on, then open **Settings > Rusty > Console** to read its log lin
    phoenix.stores.sql("select name from sqlite_master where type = 'table'").then((rows) => phoenix.log.info(JSON.stringify(rows)))
    ```
 
-**Settings > Rusty > Reload Plugins** restarts every plugin without reinstalling. Rusty's phone builds no longer offer the old debug shell on `127.0.0.1:4242`. Desktop Phoenix still has it for development, see `scripts/dev.ps1` in the Rusty repository.
+**Settings > Rusty > Reload Plugins** restarts every plugin without reinstalling.
+
+There is no hot reload on phones: Rusty's phone builds have no debug shell (the old Developer Mode switch on `127.0.0.1:4242` is gone, and a shell left on by an older build is turned off at launch), so `adb forward`, `PUT /plugins/<name>` and `POST /eval` no longer work there. Desktop Phoenix still has the shell for development, see `scripts/dev.ps1` in the Rusty repository.
 
 ## Rules of the runtime
 
