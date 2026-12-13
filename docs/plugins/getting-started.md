@@ -136,6 +136,6 @@ A Rust plugin is a crate in the Rusty repository's `plugins/` workspace, built b
 
 ## Next
 
-- [API reference](api-reference.md) for everything `phoenix` has.
+- [API reference](api/README.md) for everything `phoenix` has.
 - [Settings](settings.md) and [Pages](pages.md) for UI.
 - [Repositories and publishing](repositories.md) to share it, and the [community repository](https://github.com/Rusty-Discord/rusty-community-plugins) to list it for everyone.

@@ -62,7 +62,7 @@ phoenix.themePacks.register({
 | Icon pack field | Meaning |
 | --- | --- |
 | `id`, `name` | Like a color theme's. |
-| `icons` | Discord's icon names (`ic_mana_*`: the names in the [API reference](api-reference.md#conventions-used-below) and `manaIcons` in `docs/phoenix-356207.json`) to `https://` images, at most 2000. |
+| `icons` | Discord's icon names (`ic_mana_*`: the names in the [API reference](api/README.md#conventions) and `manaIcons` in `docs/phoenix-356207.json`) to `https://` images, at most 2000. |
 
 `register` throws on an invalid id, an out-of-range value or a link that isn't `https://`, so check the console after loading.
 

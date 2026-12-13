@@ -17,12 +17,16 @@ Start with a script plugin unless you need Rust. Both install the same ways: fro
 | --- | --- |
 | Write your first plugin in ten minutes | [Getting started](getting-started.md) (uses [rusty-plugin-template](https://github.com/Rusty-Discord/rusty-plugin-template)) |
 | Know every manifest field and permission | [Manifest and permissions](manifest.md) |
-| Look up a function | [API reference](api-reference.md), or the one-page [API overview](api-overview.md) |
+| Look up a function | [API reference](api/README.md): one page per `phoenix.*` namespace, plus [WIT](api/wit.md); the one-page [API overview](api-overview.md) |
+| Know when your code runs and what to clean up | [Lifecycle and cleanup](lifecycle.md) |
+| Test and debug on a phone | [Testing and debugging](testing.md) |
+| Use the template and its build | [The plugin template](template.md) |
+| Share code between plugins | [Shared code](shared-code.md) |
 | Add a settings page | [Settings, storage and cleanup](settings.md) |
 | Draw a page of your own, React-style or as a tree | [Pages](pages.md) |
 | Make color themes, icon packs, emoji packs or change fonts | [Themes, icons, emoji and fonts](themes.md) |
 | Write the plugin in Rust | [Component plugins](component-plugins.md) |
-| Publish it, or run your own repository | [Repositories and publishing](repositories.md) |
+| Publish it | [Publishing](publishing.md) (community pull requests, channels, versions, theme plugins) and the [index format](repositories.md) |
 | Bring a Valenced plugin over | [Porting from Valenced](porting-with-ai.md) |
 | Look up what a `@valenced/*` module, Design component, Flux event or store becomes | [Valenced migration reference](valenced-migration.md) (with three full worked ports) |
 | Add themes without a plugin | [Theme sources](themes.md#theme-sources) |

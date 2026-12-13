@@ -1,6 +1,6 @@
 # API overview
 
-One page to find the right part of the API. Every member, with signatures and examples, is in the [API reference](api-reference.md) (script plugins) and [Component plugins](component-plugins.md) (WIT). The sources of truth are `crates/runtime/phoenix.d.ts` and `wit/*.wit`.
+One page to find the right part of the API. Every member, with signatures and examples, is in the [API reference](api/README.md) (script plugins) and [Component plugins](component-plugins.md) (WIT). The sources of truth are `crates/runtime/phoenix.d.ts` and `wit/*.wit`.
 
 ## Script plugins: `phoenix`
 

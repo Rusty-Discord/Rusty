@@ -53,7 +53,7 @@ Rules:
 - `description`, `version` and `author` are required.
 - `version` is three numbers: `1.0.0`. When you change an existing plugin, raise it (`1.0.0` to `1.0.1`).
 - `permissions` is the list from step 2. Remove the line when the list is empty.
-- Add `platform: "mobile"` only if the plugin uses something marked desktop-only or mobile-only in the [API reference](api-reference.md).
+- Add `platform: "mobile"` only if the plugin uses something marked desktop-only or mobile-only in the [API reference](api/README.md).
 
 ## Step 4: write `src/index.ts` from a pattern
 
