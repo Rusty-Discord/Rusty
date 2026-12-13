@@ -302,6 +302,8 @@ interface ui {
    enum tap-modifier { ctrl, shift }
    /// Requires this key on desktop (Ctrl means Command on macOS). Touch gestures ignore it.
    add-double-tap-with-modifier: func(tag: u32, modifier: option<tap-modifier>) -> result<mounted, ui-error>;
+   /// Asks the plugin each time the user picks a voice channel to join on desktop. Desktop only.
+   hook-voice-join-requests: func(tag: u32) -> result<mounted, ui-error>;
    /// A user panel showing `panel`, or hidden until its first `update` with `none`. Desktop
    /// only.
    add-user-panel: func(panel: option<panel>) -> result<user-panel, ui-error>;
