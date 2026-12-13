@@ -5,6 +5,7 @@
 #![cfg(any(target_os = "android", target_os = "ios"))]
 
 mod bridge;
+mod bug_reports;
 mod capture;
 mod theming;
 mod debug;
@@ -211,7 +212,12 @@ impl Platform for Mobile {
    }
 
    fn started(&self, _first_run: bool, _plugins: &[String]) {
-      // The shell is a saved setting here, so it comes back on at launch.
+      // Rusty's page no longer offers the debug shell, so one left on by an
+      // older build goes off for good instead of listening with no way to
+      // turn it off.
+      if phoenix_runtime::remote_shell_enabled() {
+         phoenix_runtime::set_remote_shell_enabled(false);
+      }
       phoenix_runtime::remote::ensure_started();
       #[cfg(target_os = "android")]
       if let Some(state) = phoenix_runtime::state() {

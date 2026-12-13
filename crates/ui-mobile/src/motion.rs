@@ -15,6 +15,17 @@ use crate::{
 };
 
 const MAGIC: i32 = -1_792_780_819;
+
+/// The host drops motion slots at or above 65536, and Phoenix counts its own
+/// up from 0, so Rusty takes them downward from the top. Every worker that
+/// draws takes them here, so two never share one.
+static NEXT_SLOT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(1 << 16);
+
+/// The first of `count` motion slots no view of Rusty's used before.
+#[must_use]
+pub fn fresh_slots(count: i32) -> i32 {
+   NEXT_SLOT.fetch_sub(count, std::sync::atomic::Ordering::Relaxed) - count
+}
 const HEADER: usize = 2;
 const ENTRY: usize = 6;
 const SET: i32 = 8;

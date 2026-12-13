@@ -114,7 +114,9 @@ impl Settings {
       let press = tree.press.or(inherited);
       let program = tree.program.map(|native| {
          let count = i32::try_from(native.slots.len()).unwrap_or(0);
-         let first = self.slots.fresh(count);
+         // Slots no view used before, owned by the node once it has an id
+         // (`SlotPool::own_once`).
+         let first = motion::fresh_slots(count);
          self
             .remap
             .push(native.slots.iter().copied().zip(first..).collect());
@@ -152,17 +154,22 @@ impl Settings {
          let (first, reused) = self.slots.take(tree.id, animate.worklet.slot_count());
          let bound = animate.worklet.bind(first);
          props.push(bound.prop());
-         let start = if animate.flipped {
+         // Motion slots take colors as numbers, which the theme never sees.
+         let start = crate::theming::themed(if animate.flipped {
             &animate.other
          } else {
             &tree.props
-         };
-         let mut commands = bound.rest(start);
+         });
+         let mut commands = bound.rest(&start);
          if reused {
-            commands.extend(bound.pin(start, animate.spring));
+            commands.extend(bound.pin(&start, animate.spring));
          }
          if animate.flipped {
-            commands.extend(bound.spring(start, &tree.props, animate.spring));
+            commands.extend(bound.spring(
+               &start,
+               &crate::theming::themed(&tree.props),
+               animate.spring,
+            ));
          }
          commands
       });
@@ -364,6 +371,9 @@ impl Settings {
             | Press::PickFont(_)
             | Press::PickEmojiPack(_)
             | Press::ImportFont
+            | Press::AddFont
+            | Press::AddThemeSource
+            | Press::RemoveThemeSource(_)
             | Press::ResetThemes
             | Press::ToggleTheming
             | Press::RefreshRepos
@@ -374,7 +384,13 @@ impl Settings {
          // What was typed goes once it went through, as on Valenced; a
          // failure keeps it to fix.
          Job::Press(Press::AddRepo) => self.cleared_after(Field::AddRepo),
-         Job::Submit(field @ (Field::Install | Field::AddRepo | Field::IconPack)) => {
+         Job::Submit(
+            field @ (Field::Install
+            | Field::AddRepo
+            | Field::IconPack
+            | Field::FontUrl
+            | Field::ThemeSource),
+         ) => {
             self.cleared_after(field)
          },
          // A repository menu's entries close it.
@@ -467,7 +483,7 @@ impl Settings {
             | Press::Setting(..)
             | Press::Choose(..)
             | Press::ToggleStaff
-            | Press::ToggleRemoteShell
+            | Press::ToggleBugReports
             | Press::ToggleRepo(_)
             | Press::ToggleHeld(_)
             | Press::ToggleAutoUpdate
@@ -528,12 +544,16 @@ impl Settings {
    fn render_page(&self, kind: PageKind) -> (String, Vec<Tree>) {
       match kind {
          PageKind::Main => (TITLE.to_owned(), main_sections()),
-         PageKind::Themes => ("Themes".to_owned(), themes_sections()),
+         PageKind::Themes => {
+            ("Themes".to_owned(), themes_sections(self.draft(Field::ThemeSource)))
+         },
          PageKind::ThemeColors => ("Colors".to_owned(), theme_colors_sections()),
          PageKind::ThemeIcons => {
             ("Icons".to_owned(), theme_icons_sections(self.draft(Field::IconPack)))
          },
-         PageKind::ThemeFonts => ("Fonts".to_owned(), theme_fonts_sections()),
+         PageKind::ThemeFonts => {
+            ("Fonts".to_owned(), theme_fonts_sections(self.draft(Field::FontUrl)))
+         },
          PageKind::ThemeEmojis => ("Emojis".to_owned(), layout::theme_emojis_sections()),
          PageKind::ThemePlugins => {
             ("Theme plugins".to_owned(), layout::theme_plugins_sections(&self.plugins))
@@ -785,7 +805,11 @@ impl Settings {
                animate
                   .worklet
                   .bind(first)
-                  .spring(&old.props, &new.props, animate.spring);
+                  .spring(
+                     &crate::theming::themed(&old.props),
+                     &crate::theming::themed(&new.props),
+                     animate.spring,
+                  );
             self.motion.extend(motion::words(&commands));
          }
       } else {

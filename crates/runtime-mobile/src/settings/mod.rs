@@ -69,9 +69,6 @@ use crate::{
 };
 
 const FIRST_ID: i32 = 0x5000_0000;
-/// The host drops motion slots at or above 65536, and Rust counts its own up
-/// from 0, so phoenix takes them downward from the top.
-const SLOT_END: i32 = 1 << 16;
 /// The Settings row and the page it opens.
 const TITLE: &str = "Rusty";
 // Icons Phoenix draws on both platforms: iOS resolves `res://` names through
@@ -237,6 +234,12 @@ enum Press {
    /// Android's UI font: 0 Discord's, 1 the system's, 2 the imported one.
    PickFont(u8),
    ImportFont,
+   /// Installs the font linked in [`Field::FontUrl`].
+   AddFont,
+   /// Adds the theme source linked in [`Field::ThemeSource`].
+   AddThemeSource,
+   /// Removes a theme source, by its place in `theming::theme_sources`.
+   RemoveThemeSource(usize),
    ResetThemes,
    ToggleTheming,
    /// The Emojis page, and an emoji pack on it by its index in
@@ -262,7 +265,8 @@ enum Press {
    /// A progress bar's track, which reports its width for its fill's spring.
    Measure,
    ToggleStaff,
-   ToggleRemoteShell,
+   /// Allows Discord's bug reports from screenshots and shakes.
+   ToggleBugReports,
    Back,
 }
 
@@ -314,6 +318,10 @@ enum Field {
    SearchBrowse,
    /// An icon pack's address, added on submit.
    IconPack,
+   /// A font file's address, installed on submit.
+   FontUrl,
+   /// A theme source's address, added on submit.
+   ThemeSource,
    /// A text or number setting, indexed like [`Press::Setting`].
    Setting(usize, usize),
    /// A plugin's code, by its index in [`phoenix_runtime::plugins`].
@@ -421,7 +429,6 @@ static SETTINGS: LazyLock<Mutex<Settings>> = LazyLock::new(|| {
    Mutex::new(Settings {
       next_id:        FIRST_ID,
       slots:          SlotPool {
-         next:  SLOT_END,
          free:  Vec::new(),
          owned: HashMap::new(),
          retired: HashSet::new(),
@@ -506,7 +513,9 @@ pub fn start() {
                      | Field::AddRepo
                      | Field::SearchPlugins
                      | Field::SearchBrowse
-                     | Field::IconPack => true,
+                     | Field::IconPack
+                     | Field::FontUrl
+                     | Field::ThemeSource => true,
                      Field::Setting(index, _) | Field::Code(index) => {
                         old.get(index)
                            .is_some_and(|name| names.get(index).is_some_and(|new| new == name))
@@ -529,6 +538,28 @@ pub fn start() {
    });
    // Plugins update on their own; a newer Rusty shows its notice.
    thread::spawn(phoenix_runtime::update::check_and_notify);
+   thread::spawn(crate::theming::load_sources);
+}
+
+/// Closes the open sheet or dialog now, with its exit motion, before a
+/// confirmed action that can take a while runs. Called on the worker.
+fn close_overlay_now() {
+   let ops = {
+      let mut state = settings();
+      if state.overlay.is_none() {
+         return;
+      }
+      let mut ops = state.run(Job::Press(Press::CloseOverlay));
+      if !state.motion.is_empty() {
+         ops.push(Op::Motion {
+            words: std::mem::take(&mut state.motion),
+         });
+      }
+      ops
+   };
+   if !ops.is_empty() && !bridge::apply_ops(&encode(&ops)) {
+      log::warn!("settings: closing the dialog did not apply");
+   }
 }
 
 /// Rebuilds the open pages, for state that changed outside them.

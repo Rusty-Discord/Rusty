@@ -145,9 +145,17 @@ fn host_call(head: &[u8], frame: impl FnOnce() -> Vec<u8>) -> Action {
    if haptics_disabled() && crate::host::is_module(head, crate::host::Module::Haptics) {
       return Action::Drop;
    }
+   // Discord turns on bug reports from screenshots and shakes for staff
+   // builds; Rusty keeps them off unless asked.
+   if !crate::bug_reports::enabled()
+      && crate::host::is_module(head, crate::host::Module::BugReporter)
+   {
+      return Action::Drop;
+   }
    if crate::settings::theme::wants(head) {
-      crate::settings::theme::set_theme(&frame());
-      return Action::Pass;
+      let frame = frame();
+      crate::settings::theme::set_theme(&frame);
+      return crate::settings::theme::themed_call(&frame).map_or(Action::Pass, Action::Replace);
    }
    if discord::wants(head) {
       discord::intercept_call(&frame())

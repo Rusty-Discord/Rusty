@@ -130,6 +130,9 @@ struct Config {
    /// `<plugin>/<id>`. Unset draws the phone's emoji.
    #[serde(default)]
    emoji_pack: Option<String>,
+   /// Links to theme sources the user added, in the order added.
+   #[serde(default)]
+   sources:    Vec<String>,
 }
 
 /// An emoji pack to pick: its key, its name and where its pictures are.
@@ -502,6 +505,111 @@ pub fn add_icon_pack(url: &str) -> Result<String, String> {
 }
 
 // ---------------------------------------------------------------------------
+// Theme sources: colors, icon packs and emoji packs from a link or a plugin
+// repository, listed like a theme plugin's.
+
+/// The key a theme source's themes are listed under.
+fn source_key(url: &str) -> String {
+   format!("source:{url}")
+}
+
+/// What a plugin repository's index may add beside its plugins.
+#[derive(serde::Deserialize)]
+struct RepoIndex {
+   #[serde(default)]
+   themes: Option<phoenix_runtime::plugin_themes::SourceFile>,
+}
+
+fn fetch_source(url: &str) -> Result<Vec<u8>, String> {
+   let body = phoenix_runtime::fetch::get(url).map_err(|err| err.to_string())?;
+   if body.len() > PACK_LIMIT {
+      return Err("the file is too large".to_owned());
+   }
+   Ok(body)
+}
+
+/// The theme source links the user added.
+#[must_use]
+pub fn theme_sources() -> Vec<String> {
+   with_config(|config| config.sources.clone())
+}
+
+/// Reads the theme source at `url` and lists its themes. Returns its name and
+/// how many themes it has. Call it off Discord's UI thread.
+pub fn add_theme_source(url: &str) -> Result<(String, usize), String> {
+   let url = url.trim();
+   if !url.starts_with("https://") {
+      return Err("give an https:// link to a theme source".to_owned());
+   }
+   let body = fetch_source(url)?;
+   let file = serde_json::from_slice::<phoenix_runtime::plugin_themes::SourceFile>(&body)
+      .map_err(|err| format!("not a theme source: {err}"))?;
+   let count = file.count();
+   if count == 0 {
+      return Err("the theme source lists no colors, icon packs or emoji packs".to_owned());
+   }
+   let name = file
+      .name
+      .clone()
+      .filter(|name| !name.trim().is_empty())
+      .unwrap_or_else(|| phoenix_runtime::repos::label(url));
+   phoenix_runtime::plugin_themes::register_source(&source_key(url), file)?;
+   with_config(|config| {
+      if !config.sources.iter().any(|known| known == url) {
+         config.sources.push(url.to_owned());
+      }
+   });
+   changed();
+   Ok((name, count))
+}
+
+pub fn remove_theme_source(index: usize) {
+   let removed = with_config(|config| {
+      (index < config.sources.len()).then(|| config.sources.remove(index))
+   });
+   if let Some(url) = removed {
+      phoenix_runtime::plugin_themes::unregister(&source_key(&url));
+      changed();
+   }
+}
+
+/// Lists the themes of every theme source: the links the user added and the
+/// `themes` of each enabled plugin repository's index. Runs at start, off
+/// Discord's UI thread; a source that fails is skipped and logged.
+pub fn load_sources() {
+   for url in theme_sources() {
+      let listed = fetch_source(&url).and_then(|body| {
+         let file = serde_json::from_slice::<phoenix_runtime::plugin_themes::SourceFile>(&body)
+            .map_err(|err| err.to_string())?;
+         phoenix_runtime::plugin_themes::register_source(&source_key(&url), file)
+      });
+      if let Err(err) = listed {
+         log::warn!("theme source {url}: {err}");
+      }
+   }
+   for repo in phoenix_runtime::repos::list() {
+      if !phoenix_runtime::repos::enabled(&repo.url) || !repo.url.starts_with("https://") {
+         continue;
+      }
+      let listed = fetch_source(&repo.url).and_then(|body| {
+         // Most repositories list only plugins, which is no error.
+         let Ok(index) = serde_json::from_slice::<RepoIndex>(&body) else {
+            return Ok(());
+         };
+         match index.themes {
+            Some(file) if file.count() > 0 => {
+               phoenix_runtime::plugin_themes::register_source(&source_key(&repo.url), file)
+            },
+            _ => Ok(()),
+         }
+      });
+      if let Err(err) = listed {
+         log::warn!("themes of repository {}: {err}", repo.url);
+      }
+   }
+}
+
+// ---------------------------------------------------------------------------
 // Recoloring.
 
 fn to_hsl(rgb: u32) -> (f32, f32, f32) {
@@ -600,11 +708,14 @@ fn recolor_value(theme: &ColorTheme, value: &mut Value, cache: &mut HashMap<u32,
          }
          changed
       },
+      // A gradient is `{angle, colors, positions}`: the chat's and the server
+      // list's backgrounds kept Discord's grays while only lists were read.
+      Value::Obj(_) | Value::Map(_) => recolor_nested(theme, value, cache),
       _ => false,
    }
 }
 
-const COLOR_KEYS: [Prop; 17] = [
+const COLOR_KEYS: [Prop; 18] = [
    prop!("background"),
    prop!("activeBackground"),
    Prop::COLOR,
@@ -623,6 +734,8 @@ const COLOR_KEYS: [Prop; 17] = [
    // Lists of colors: the chat's and the sidebar's backgrounds are gradients.
    prop!("backgroundGradient"),
    prop!("textGradient"),
+   // A gradient's own list.
+   prop!("colors"),
 ];
 
 fn is_color(key: Key) -> bool {
@@ -630,7 +743,8 @@ fn is_color(key: Key) -> bool {
 }
 
 /// The same keys as style maps name them, which carry strings, not keys.
-const COLOR_NAMES: [&str; 16] = [
+const COLOR_NAMES: [&str; 17] = [
+   "colors",
    "background",
    "backgroundColor",
    "activeBackground",
@@ -781,6 +895,69 @@ pub fn apply(ops: &mut [Op]) -> bool {
    drop(guard);
    if let Some(pack) = current_emoji_pack() {
       changed |= crate::emoji_packs::apply(ops, &pack);
+   }
+   changed
+}
+
+/// Whether the picked theme changes colors at all.
+fn recolors(theme: &ColorTheme) -> bool {
+   active() && (theme.tint.is_some() || theme.accent.is_some())
+}
+
+/// `argb` in the picked theme, for colors Rusty hands Phoenix outside a UI
+/// batch's props (a motion slot's color, the host's theme).
+#[must_use]
+pub fn recolor(argb: u32) -> u32 {
+   let theme = colors();
+   if !recolors(theme) {
+      return argb;
+   }
+   let mut guard = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+   if guard.as_ref().is_none_or(|(id, _)| *id != theme.id) {
+      *guard = Some((theme.id, HashMap::new()));
+   }
+   match guard.as_mut() {
+      Some((_, cache)) => *cache.entry(argb).or_insert_with(|| transform(theme, argb)),
+      None => transform(theme, argb),
+   }
+}
+
+/// `props` with their colors in the picked theme. A switch springs its
+/// track's color through motion slots, which take the colors Rusty computes
+/// from its props, so they must be themed before the batch is.
+#[must_use]
+pub fn themed(props: &phoenix_ui_mobile::Props) -> phoenix_ui_mobile::Props {
+   let theme = colors();
+   let mut props = props.clone();
+   if !recolors(theme) {
+      return props;
+   }
+   let mut cache = HashMap::new();
+   for (key, value) in &mut props {
+      if is_color(key.key()) {
+         recolor_value(theme, value, &mut cache);
+      }
+   }
+   props
+}
+
+/// Recolors the colors in Discord's `AppState.setTheme` call. The host paints
+/// them under every screen: the chat's background and the strip under the
+/// server list are this surface, not a view's. Whether anything changed.
+pub fn recolor_host_theme(args: &mut Value, keys: &[Key]) -> bool {
+   let theme = colors();
+   if !recolors(theme) {
+      return false;
+   }
+   let Value::Obj(fields) = args else {
+      return false;
+   };
+   let mut cache = HashMap::new();
+   let mut changed = false;
+   for (key, value) in fields.iter_mut() {
+      if keys.contains(key) {
+         changed |= recolor_value(theme, value, &mut cache);
+      }
    }
    changed
 }

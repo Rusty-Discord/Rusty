@@ -518,6 +518,9 @@ pub struct Natives {
    pub alert:            Native,
    pub brand_button:     Native,
    pub secondary_button: Native,
+   /// Discord's toast ("Username Copied"), captured from Phoenix iOS with
+   /// the motion that fades it in and out.
+   pub toast:            Native,
 }
 
 #[derive(Deserialize)]
@@ -526,6 +529,7 @@ struct RawNatives {
    alert:            RawNative,
    brand_button:     RawNative,
    secondary_button: RawNative,
+   toast:            RawNative,
 }
 
 #[derive(Deserialize)]
@@ -819,6 +823,7 @@ pub fn templates() -> &'static Templates {
             alert:            raw.native.alert.into(),
             brand_button:     raw.native.brand_button.into(),
             secondary_button: raw.native.secondary_button.into(),
+            toast:            raw.native.toast.into(),
          },
       }
    })

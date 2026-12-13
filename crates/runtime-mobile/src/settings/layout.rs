@@ -88,7 +88,6 @@ const ICON_MORE: &str = "res://ic_mana_more_vertical";
 const ICON_PAPER: &str = "res://ic_mana_paper";
 const ICON_LINK: &str = "res://ic_mana_link";
 const ICON_SHIELD: &str = "res://ic_mana_shield";
-const ICON_WRENCH: &str = "res://ic_mana_wrench";
 const ICON_HAMMER: &str = "res://ic_mana_hammer";
 const ICON_ERROR: &str = "res://ic_mana_circle_error";
 const ICON_CIRCLE_CHECK: &str = "res://ic_mana_circle_check";
@@ -288,12 +287,6 @@ fn button(
    );
    press_program(&mut tree, variant);
    pressable(tree, label_text, press)
-}
-
-/// A full-width button at Discord's large size, 48 high.
-fn large(mut tree: Tree) -> Tree {
-   tree.set(prop!("minHeight"), Some(Value::F64(48.0)));
-   tree
 }
 
 /// Gives a button Discord's press program (captured from an alert's
@@ -740,24 +733,21 @@ pub fn main_sections() -> Vec<Tree> {
    ]);
    sections.push(section("Developer", vec![
       table_row(
-         Some(ICON_WRENCH),
-         "Developer Mode",
-         Some(
-            "Opens a debug shell on 127.0.0.1:4242 for development. Makes client mod \
-             detection easier. Use with caution.",
-         ),
-         Some(switch(
-            phoenix_runtime::remote_shell_enabled(),
-            Press::ToggleRemoteShell,
-         )),
-         Some(Press::ToggleRemoteShell),
-      ),
-      table_row(
          Some(ICON_HAMMER),
          "Staff Settings",
          Some("Allows accessing Discord's Staff Settings. Relaunch Discord to apply."),
          Some(switch(phoenix_runtime::staff_enabled(), Press::ToggleStaff)),
          Some(Press::ToggleStaff),
+      ),
+      table_row(
+         Some(ICON_HAMMER),
+         "Discord bug reports",
+         Some(
+            "Lets Discord start a bug report when you take a screenshot or shake your phone. \
+             Off unless you turn it on here. Relaunch Discord to apply.",
+         ),
+         Some(switch(crate::bug_reports::enabled(), Press::ToggleBugReports)),
+         Some(Press::ToggleBugReports),
       ),
       table_row(
          Some(ICON_CONSOLE),
@@ -1791,17 +1781,6 @@ fn listing_sheet(listing: Listing) -> Option<Tree> {
          grow(label(&name, 20.0, 600, Color::Text.argb())),
       ]),
       padded(column(4.0, info), [28.0, 0.0, 0.0, 0.0]),
-      // Valenced's small Install under the plugin's info, which asks first.
-      padded(
-         inline(8.0, vec![button(
-            "Install",
-            Some(ICON_DOWNLOAD),
-            Variant::Primary,
-            false,
-            Press::Show(Overlay::ConfirmInstall(listing)),
-         )]),
-         [28.0, 4.0, 0.0, 0.0],
-      ),
    ]);
    // Valenced's version picker: any version the repository still serves.
    let versions = plugin
@@ -1837,6 +1816,15 @@ fn listing_sheet(listing: Listing) -> Option<Tree> {
    }
    let mut kids = vec![
       padded(info_block, [0.0, 8.0, 0.0, 0.0]),
+      // The full-width Install, which asks first: the sheet closes and the
+      // install alert opens in its place.
+      button(
+         "Install",
+         Some(ICON_DOWNLOAD),
+         Variant::Primary,
+         true,
+         Press::Show(Overlay::ConfirmInstall(listing)),
+      ),
       section("Details", details),
    ];
    if versions.len() > 1 {
@@ -2170,7 +2158,7 @@ fn card_pair(left: Tree, right: Tree) -> Tree {
    pair
 }
 
-pub fn themes_sections() -> Vec<Tree> {
+pub fn themes_sections(source_draft: &str) -> Vec<Tree> {
    let colors = crate::theming::colors();
    let pack = crate::theming::icon_pack()
       .and_then(|index| crate::theming::icon_packs().into_iter().nth(index))
@@ -2239,24 +2227,27 @@ pub fn themes_sections() -> Vec<Tree> {
          card_pair(icons_card, emojis_card),
       ]),
       text_fill(
-         "Theme plugins provide colors, fonts, icons and emojis. Fonts and emojis apply after \
-          a reload.",
+         "Theme plugins and theme sources provide colors, icons and emojis. Fonts and emojis \
+          apply after a reload.",
          14.0,
          500,
          Color::Muted.argb(),
       ),
-      // Valenced's two large secondary buttons.
+      // Valenced's two secondary buttons, at Discord's own 40 pt: the press
+      // program's fill keeps that height, so a taller button showed a second
+      // frame under it.
       column(8.0, vec![
-         large(button(
+         button(
             "Manage theme plugins",
             Some(ICON_PLUGIN),
             Variant::Secondary,
             true,
             Press::OpenThemePlugins,
-         )),
-         large(button("Reset", Some(ICON_DENY), Variant::Secondary, true, Press::ResetThemes)),
+         ),
+         button("Reset", Some(ICON_DENY), Variant::Secondary, true, Press::ResetThemes),
       ]),
    ];
+   sections.extend(theme_source_sections(source_draft));
    sections.push(section("", vec![if disabled {
       table_row(
          Some(ICON_PALETTE),
@@ -2273,6 +2264,55 @@ pub fn themes_sections() -> Vec<Tree> {
          Press::ToggleTheming,
       )
    }]));
+   sections
+}
+
+/// The theme sources the user added, each removable, and the link that adds
+/// another. Plugin repositories that list themes add theirs on their own.
+fn theme_source_sections(draft: &str) -> Vec<Tree> {
+   let rows = crate::theming::theme_sources()
+      .iter()
+      .enumerate()
+      .map(|(index, url)| {
+         let mut source_row = table_row(
+            Some(ICON_GLOBE),
+            &repos::label(url),
+            Some("Colors, icons and emojis from this link"),
+            None,
+            None,
+         );
+         if let Some(inner) = source_row.kids.first_mut() {
+            inner.kids.push(icon_button(
+               ICON_TRASH,
+               "Remove theme source",
+               Variant::Secondary,
+               36.0,
+               false,
+               Press::RemoveThemeSource(index),
+            ));
+         }
+         source_row
+      })
+      .collect::<Vec<_>>();
+   let mut add = button("Add theme source", None, Variant::Primary, true, Press::AddThemeSource);
+   if draft.trim().is_empty() {
+      add.set(prop!("opacity"), Some(Value::F64(0.5)));
+   }
+   let mut sections = Vec::new();
+   if !rows.is_empty() {
+      sections.push(section("Theme sources", rows));
+   }
+   sections.push(column(12.0, vec![
+      header("Theme source URL"),
+      text_field(
+         Field::ThemeSource,
+         None,
+         "https://example.com/themes.json",
+         draft,
+         InputKind::Text,
+      ),
+      add,
+   ]));
    sections
 }
 
@@ -2340,7 +2380,7 @@ pub fn theme_icons_sections(draft: &str) -> Vec<Tree> {
       rows.push(table_row(
          Some(ICON_PLUGIN),
          &pack.name,
-         Some(&*format!("{} icons, from a theme plugin", pack.icons.len())),
+         Some(&*format!("{} icons, from a theme plugin or source", pack.icons.len())),
          Some(radio(plugin_pack.as_deref() == Some(key.as_str()))),
          Some(Press::PickPluginIcons(index)),
       ));
@@ -2373,7 +2413,9 @@ pub fn theme_icons_sections(draft: &str) -> Vec<Tree> {
    if draft.trim().is_empty() {
       add.set(prop!("opacity"), Some(Value::F64(0.5)));
    }
+   // The packs to pick first, then the link that adds another.
    vec![
+      section("Icon packs", rows),
       column(12.0, vec![
          header("Icon pack URL"),
          text_field(
@@ -2385,14 +2427,6 @@ pub fn theme_icons_sections(draft: &str) -> Vec<Tree> {
          ),
          add,
       ]),
-      section("Icon packs", rows),
-      text_fill(
-         "An icon pack is a JSON file with a \"name\" and \"icons\", which maps Discord's icon \
-          names (like ic_mana_home) to https PNG images.",
-         14.0,
-         400,
-         Color::Muted.argb(),
-      ),
    ]
 }
 
@@ -2415,7 +2449,7 @@ pub fn theme_emojis_sections() -> Vec<Tree> {
       let picked_row = table_row(
          Some(if choice.plugin { ICON_PLUGIN } else { ICON_PALETTE }),
          &choice.name,
-         choice.plugin.then_some("From a theme plugin"),
+         choice.plugin.then_some("From a theme plugin or source"),
          Some(radio(current.as_deref() == Some(choice.key.as_str()))),
          Some(Press::PickEmojiPack(Some(index))),
       );
@@ -2427,7 +2461,7 @@ pub fn theme_emojis_sections() -> Vec<Tree> {
    }
    let mut sections = vec![section("Emoji packs", rows)];
    if !plugin_rows.is_empty() {
-      sections.push(section("From theme plugins", plugin_rows));
+      sections.push(section("From theme plugins and sources", plugin_rows));
    }
    sections.push(text_fill(
       "A pack draws its own picture for each emoji in messages, reactions and names. Pictures \
@@ -2439,7 +2473,12 @@ pub fn theme_emojis_sections() -> Vec<Tree> {
    sections
 }
 
-pub fn theme_fonts_sections() -> Vec<Tree> {
+pub fn theme_fonts_sections(draft: &str) -> Vec<Tree> {
+   let mut add =
+      button("Install font", Some(ICON_DOWNLOAD), Variant::Primary, true, Press::AddFont);
+   if draft.trim().is_empty() {
+      add.set(prop!("opacity"), Some(Value::F64(0.5)));
+   }
    vec![
       section("Fonts", vec![
          table_row(
@@ -2471,5 +2510,16 @@ pub fn theme_fonts_sections() -> Vec<Tree> {
          None,
          Some(Press::ImportFont),
       )]),
+      column(12.0, vec![
+         header("Font URL"),
+         text_field(
+            Field::FontUrl,
+            None,
+            "https://example.com/font.ttf",
+            draft,
+            InputKind::Text,
+         ),
+         add,
+      ]),
    ]
 }

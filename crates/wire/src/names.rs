@@ -162,15 +162,18 @@ impl Field {
 #[derive(Clone, Copy)]
 pub enum Module {
    Haptics,
+   /// Discord's bug reports from screenshots and from shaking the phone.
+   BugReporter,
 }
 
 impl Module {
-   pub const ALL: [Self; 1] = [Self::Haptics];
+   pub const ALL: [Self; 2] = [Self::Haptics, Self::BugReporter];
 
    #[must_use]
    pub const fn name(self) -> &'static str {
       match self {
          Self::Haptics => "Haptics",
+         Self::BugReporter => "BugReporter",
       }
    }
 }

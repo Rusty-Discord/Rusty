@@ -475,6 +475,8 @@ struct Patches {
    banner_queue:   BannerQueue,
    /// Tap actions for currently visible in-app notification banners, by id.
    banner_actions: HashMap<u32, BannerAction>,
+   /// Toasts on screen, by banner id: what their exit needs.
+   toasts:         HashMap<u32, banners::Toast>,
    /// The tree drawn on each open wasm page, by page.
    trees:          HashMap<u32, pages::Shown>,
 }
