@@ -54,13 +54,11 @@ An index can also be an object that names the repository:
 {
   "name": "My Repository",
   "description": "Plugins by me",
-  "plugins": [ { "name": "hello-world", "version": "1.1.0", "url": "hello-world.js", "sha256": "..." } ],
-  "themes": { "colors": [], "iconPacks": [], "emojiPacks": [] }
+  "plugins": [ { "name": "hello-world", "version": "1.1.0", "url": "hello-world.js", "sha256": "..." } ]
 }
 ```
 
 - `name` is what Rusty shows for the repository (Repositories list, Browse, filters, the plugin sheet). Without one, Rusty shows `owner/repo` for GitHub links, else the host and path.
-- `themes` (optional) adds color themes, icon packs and emoji packs from the repository, in the [theme source format](themes.md#theme-sources). An array index has none.
 
 Each entry may also carry, in both the array and the object form:
 

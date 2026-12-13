@@ -2374,7 +2374,7 @@ fn card_pair(left: Tree, right: Tree) -> Tree {
    pair
 }
 
-pub fn themes_sections(source_draft: &str) -> Vec<Tree> {
+pub fn themes_sections() -> Vec<Tree> {
    let colors = crate::theming::colors();
    let pack = crate::theming::icon_pack()
       .and_then(|index| crate::theming::icon_packs().into_iter().nth(index))
@@ -2443,8 +2443,8 @@ pub fn themes_sections(source_draft: &str) -> Vec<Tree> {
          card_pair(icons_card, emojis_card),
       ]),
       text_fill(
-         "Theme plugins and theme sources provide colors, icons and emojis. Fonts and emojis \
-          apply after a reload.",
+         "Theme plugins provide colors, icons and emojis. Fonts and emojis apply after a \
+          reload.",
          14.0,
          500,
          Color::Muted.argb(),
@@ -2463,7 +2463,6 @@ pub fn themes_sections(source_draft: &str) -> Vec<Tree> {
          button("Reset", Some(ICON_DENY), Variant::Secondary, true, Press::ResetThemes),
       ]),
    ];
-   sections.extend(theme_source_sections(source_draft));
    sections.push(section("", vec![if disabled {
       table_row(
          Some(ICON_PALETTE),
@@ -2480,55 +2479,6 @@ pub fn themes_sections(source_draft: &str) -> Vec<Tree> {
          Press::ToggleTheming,
       )
    }]));
-   sections
-}
-
-/// The theme sources the user added, each removable, and the link that adds
-/// another. Plugin repositories that list themes add theirs on their own.
-fn theme_source_sections(draft: &str) -> Vec<Tree> {
-   let rows = crate::theming::theme_sources()
-      .iter()
-      .enumerate()
-      .map(|(index, url)| {
-         let mut source_row = table_row(
-            Some(ICON_GLOBE),
-            &repos::label(url),
-            Some("Colors, icons and emojis from this link"),
-            None,
-            None,
-         );
-         if let Some(inner) = source_row.kids.first_mut() {
-            inner.kids.push(icon_button(
-               ICON_TRASH,
-               "Remove theme source",
-               Variant::Secondary,
-               36.0,
-               false,
-               Press::RemoveThemeSource(index),
-            ));
-         }
-         source_row
-      })
-      .collect::<Vec<_>>();
-   let mut add = button("Add theme source", None, Variant::Primary, true, Press::AddThemeSource);
-   if draft.trim().is_empty() {
-      add.set(prop!("opacity"), Some(Value::F64(0.5)));
-   }
-   let mut sections = Vec::new();
-   if !rows.is_empty() {
-      sections.push(section("Theme sources", rows));
-   }
-   sections.push(column(12.0, vec![
-      header("Theme source URL"),
-      text_field(
-         Field::ThemeSource,
-         None,
-         "https://example.com/themes.json",
-         draft,
-         InputKind::Text,
-      ),
-      add,
-   ]));
    sections
 }
 
@@ -2596,7 +2546,7 @@ pub fn theme_icons_sections(draft: &str) -> Vec<Tree> {
       rows.push(table_row(
          Some(ICON_PLUGIN),
          &pack.name,
-         Some(&*format!("{} icons, from a theme plugin or source", pack.icons.len())),
+         Some(&*format!("{} icons, from a theme plugin", pack.icons.len())),
          Some(radio(plugin_pack.as_deref() == Some(key.as_str()))),
          Some(Press::PickPluginIcons(index)),
       ));
@@ -2648,7 +2598,7 @@ pub fn theme_icons_sections(draft: &str) -> Vec<Tree> {
 
 /// Valenced's emoji packs: the phone's emoji, the built-in packs and theme
 /// plugins' packs, each a picture per emoji drawn in place of the text.
-pub fn theme_emojis_sections() -> Vec<Tree> {
+pub fn theme_emojis_sections(draft: &str) -> Vec<Tree> {
    let current = crate::theming::emoji_pack();
    let mut rows = vec![table_row(
       Some(ICON_DISCORD),
@@ -2662,13 +2612,42 @@ pub fn theme_emojis_sections() -> Vec<Tree> {
       let Ok(index) = u16::try_from(index) else {
          break;
       };
-      let picked_row = table_row(
-         Some(if choice.plugin { ICON_PLUGIN } else { ICON_PALETTE }),
-         &choice.name,
-         choice.plugin.then_some("From a theme plugin or source"),
-         Some(radio(current.as_deref() == Some(choice.key.as_str()))),
-         Some(Press::PickEmojiPack(Some(index))),
-      );
+      let picked = radio(current.as_deref() == Some(choice.key.as_str()));
+      let picked_row = match choice.added {
+         // Added by link: removable, like an icon pack.
+         Some(added) => {
+            let mut added_row = table_row(
+               Some(ICON_PALETTE),
+               &choice.name,
+               Some("Added by link"),
+               None,
+               Some(Press::PickEmojiPack(Some(index))),
+            );
+            if let Some(inner) = added_row.kids.first_mut() {
+               inner.kids.push(inline(10.0, vec![
+                  icon_button(
+                     ICON_TRASH,
+                     "Remove emoji pack",
+                     Variant::Secondary,
+                     36.0,
+                     false,
+                     Press::RemoveEmojiPack(added),
+                  ),
+                  picked,
+               ]));
+            }
+            added_row
+         },
+         None => {
+            table_row(
+               Some(if choice.plugin { ICON_PLUGIN } else { ICON_PALETTE }),
+               &choice.name,
+               choice.plugin.then_some("From a theme plugin"),
+               Some(picked),
+               Some(Press::PickEmojiPack(Some(index))),
+            )
+         },
+      };
       if choice.plugin {
          plugin_rows.push(picked_row);
       } else {
@@ -2677,15 +2656,23 @@ pub fn theme_emojis_sections() -> Vec<Tree> {
    }
    let mut sections = vec![section("Emoji packs", rows)];
    if !plugin_rows.is_empty() {
-      sections.push(section("From theme plugins and sources", plugin_rows));
+      sections.push(section("From theme plugins", plugin_rows));
    }
-   sections.push(text_fill(
-      "A pack draws its own picture for each emoji in messages, reactions and names. Pictures \
-       load from the internet the first time they show.",
-      14.0,
-      400,
-      Color::Muted.argb(),
-   ));
+   let mut add = button("Add emoji pack", None, Variant::Primary, true, Press::AddEmojiPack);
+   if draft.trim().is_empty() {
+      add.set(prop!("opacity"), Some(Value::F64(0.5)));
+   }
+   sections.push(column(12.0, vec![
+      header("Emoji pack URL"),
+      text_field(
+         Field::EmojiPack,
+         None,
+         "https://example.com/emoji/{}.png",
+         draft,
+         InputKind::Text,
+      ),
+      add,
+   ]));
    sections
 }
 

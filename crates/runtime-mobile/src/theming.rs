@@ -46,62 +46,17 @@ pub struct ColorTheme {
    pub dots:        [u32; 5],
 }
 
-pub static COLOR_THEMES: &[ColorTheme] = &[
-   ColorTheme {
-      id:          "discord",
-      name:        "Discord",
-      description: "Default Discord colors.",
-      tint:        None,
-      darken:      1.0,
-      accent:      None,
-      dots:        [0xFF58_65F2, 0xFF1E_1F22, 0xFF2B_2D31, 0xFFFF_FFFF, 0xFF5C_9DEA],
-   },
-   ColorTheme {
-      id:          "midnight",
-      name:        "Midnight",
-      description: "Navy surfaces and blue accents, after Midnight by refact0r.",
-      tint:        Some((225.0, 0.45)),
-      darken:      0.85,
-      accent:      Some(0xFF5B_8DEF),
-      dots:        [0xFF5B_8DEF, 0xFF0D_1220, 0xFF16_1D33, 0xFFF2_F4FF, 0xFF7A_A7FF],
-   },
-   ColorTheme {
-      id:          "amoled",
-      name:        "AMOLED",
-      description: "True black surfaces for OLED screens.",
-      tint:        Some((0.0, 0.0)),
-      darken:      0.3,
-      accent:      None,
-      dots:        [0xFF58_65F2, 0xFF00_0000, 0xFF0D_0D0D, 0xFFFF_FFFF, 0xFF5C_9DEA],
-   },
-   ColorTheme {
-      id:          "crimson",
-      name:        "Crimson",
-      description: "Deep red surfaces and a rose accent.",
-      tint:        Some((350.0, 0.35)),
-      darken:      0.85,
-      accent:      Some(0xFFE0_475B),
-      dots:        [0xFFE0_475B, 0xFF1F_0D11, 0xFF2E_161B, 0xFFFF_F0F2, 0xFFFF_7A8A],
-   },
-   ColorTheme {
-      id:          "forest",
-      name:        "Forest",
-      description: "Green surfaces and a leaf accent.",
-      tint:        Some((150.0, 0.3)),
-      darken:      0.85,
-      accent:      Some(0xFF3B_A55C),
-      dots:        [0xFF3B_A55C, 0xFF0D_1A13, 0xFF15_261C, 0xFFF0_FFF5, 0xFF6F_D894],
-   },
-   ColorTheme {
-      id:          "dracula",
-      name:        "Dracula",
-      description: "Purple-gray surfaces and a violet accent.",
-      tint:        Some((260.0, 0.25)),
-      darken:      0.9,
-      accent:      Some(0xFFBD_93F9),
-      dots:        [0xFFBD_93F9, 0xFF1E_1B29, 0xFF28_2A36, 0xFFF8_F8F2, 0xFF8B_E9FD],
-   },
-];
+/// Discord's own colors, the only theme Rusty ships: every other one comes
+/// from a theme plugin the user installed, so none shows without one.
+pub static COLOR_THEMES: &[ColorTheme] = &[ColorTheme {
+   id:          "discord",
+   name:        "Discord",
+   description: "Default Discord colors.",
+   tint:        None,
+   darken:      1.0,
+   accent:      None,
+   dots:        [0xFF58_65F2, 0xFF1E_1F22, 0xFF2B_2D31, 0xFFFF_FFFF, 0xFF5C_9DEA],
+}];
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct IconPack {
@@ -130,9 +85,62 @@ struct Config {
    /// `<plugin>/<id>`. Unset draws the phone's emoji.
    #[serde(default)]
    emoji_pack: Option<String>,
-   /// Links to theme sources the user added, in the order added.
+   /// Emoji packs the user added by link.
    #[serde(default)]
-   sources:    Vec<String>,
+   emoji_packs: Vec<AddedEmojiPack>,
+   /// The picked theme plugin's color theme as it last registered, drawn
+   /// from the first batch of a start until the plugin registers it again.
+   #[serde(default)]
+   picked:     Option<PickedTheme>,
+}
+
+/// An emoji pack added by link: where its pictures are, with `{}` for the
+/// file name, and how files are named (see [`naming`]).
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct AddedEmojiPack {
+   pub name:   String,
+   pub url:    String,
+   pub naming: String,
+}
+
+/// What an emoji pack file holds.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EmojiPackFile {
+   name:   String,
+   url:    String,
+   #[serde(default)]
+   naming: Option<String>,
+}
+
+#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+struct PickedTheme {
+   plugin: String,
+   spec:   phoenix_runtime::plugin_themes::ColorSpec,
+}
+
+/// Set once the plugins had time to register their themes at start. Until
+/// then a picked theme plugin's colors come from [`Config::picked`], so the
+/// screens Discord draws first and its `AppState.setTheme` take the same
+/// theme as the rest; before this, which places were themed depended on
+/// whether they were drawn before or after the plugin started.
+static SETTLED: AtomicBool = AtomicBool::new(false);
+/// How long after start plugins have to register their themes.
+const SETTLE: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Ends the start's grace for theme plugins, after which a picked theme
+/// whose plugin didn't register falls back to Discord's colors.
+pub fn settle_later() {
+   std::thread::spawn(|| {
+      std::thread::sleep(SETTLE);
+      SETTLED.store(true, Ordering::Release);
+      *CACHE.lock().unwrap_or_else(PoisonError::into_inner) = None;
+      let id = with_config(|config| config.colors.clone());
+      if !id.is_empty() && colors().id != id {
+         log::warn!("themes: the color theme {id} is gone (its plugin is off or removed)");
+      }
+      phoenix_runtime::refresh_settings();
+   });
 }
 
 /// An emoji pack to pick: its key, its name and where its pictures are.
@@ -140,6 +148,8 @@ pub struct EmojiChoice {
    pub key:    String,
    pub name:   String,
    pub plugin: bool,
+   /// Its place among the packs added by link, which can be removed.
+   pub added:  Option<usize>,
    pub pack:   crate::emoji_packs::Pack,
 }
 
@@ -163,6 +173,7 @@ pub fn emoji_choices() -> Vec<EmojiChoice> {
             key:    builtin.id.to_owned(),
             name:   builtin.name.to_owned(),
             plugin: false,
+            added:  None,
             pack:   crate::emoji_packs::Pack {
                url:    builtin.url.to_owned(),
                naming: builtin.naming,
@@ -170,12 +181,25 @@ pub fn emoji_choices() -> Vec<EmojiChoice> {
          }
       })
       .collect::<Vec<_>>();
+   for (index, pack) in with_config(|config| config.emoji_packs.clone()).into_iter().enumerate() {
+      choices.push(EmojiChoice {
+         key:    format!("added:{}", pack.url),
+         name:   pack.name,
+         plugin: false,
+         added:  Some(index),
+         pack:   crate::emoji_packs::Pack {
+            url:    pack.url,
+            naming: naming(&pack.naming),
+         },
+      });
+   }
    for provided in phoenix_runtime::plugin_themes::provided() {
       for pack in provided.emoji_packs {
          choices.push(EmojiChoice {
             key:    plugin_key(&provided.plugin, &pack.id),
             name:   pack.name,
             plugin: true,
+            added:  None,
             pack:   crate::emoji_packs::Pack {
                url:    pack.url,
                naming: naming(&pack.naming),
@@ -184,6 +208,88 @@ pub fn emoji_choices() -> Vec<EmojiChoice> {
       }
    }
    choices
+}
+
+/// How a link's pictures are probably named, from where they are.
+fn guess_naming(url: &str) -> &'static str {
+   if url.contains("emoji-datasource") {
+      "unified"
+   } else if url.contains("emoji_u{}") {
+      "noto"
+   } else if url.to_ascii_lowercase().contains("openmoji") {
+      "openmoji"
+   } else {
+      "twemoji"
+   }
+}
+
+/// Adds the emoji pack at `input` and picks it: a link with `{}` where the
+/// emoji's file name goes, or a JSON file with a `name`, that `url` and an
+/// optional `naming` (twemoji, unified, noto or openmoji). Checks that the
+/// pack has a picture for 😀 first. Call it off Discord's UI thread.
+pub fn add_emoji_pack(input: &str) -> Result<String, String> {
+   let input = input.trim();
+   if !input.starts_with("https://") {
+      return Err("give an https:// link".to_owned());
+   }
+   let pack = if input.contains("{}") {
+      AddedEmojiPack {
+         name:   phoenix_runtime::repos::label(input)
+            .split('/')
+            .nth(2)
+            .unwrap_or("Emoji pack")
+            .to_owned(),
+         url:    input.to_owned(),
+         naming: guess_naming(input).to_owned(),
+      }
+   } else {
+      let body = phoenix_runtime::fetch::get(input).map_err(|err| err.to_string())?;
+      if body.len() > PACK_LIMIT {
+         return Err("the file is too large".to_owned());
+      }
+      let file = serde_json::from_slice::<EmojiPackFile>(&body)
+         .map_err(|err| format!("not an emoji pack: {err}"))?;
+      if !file.url.starts_with("https://") || !file.url.contains("{}") {
+         return Err("its url must be an https:// link with {} for the file name".to_owned());
+      }
+      let naming = file.naming.unwrap_or_else(|| guess_naming(&file.url).to_owned());
+      if !["twemoji", "unified", "noto", "openmoji"].contains(&naming.as_str()) {
+         return Err("naming is twemoji, unified, noto or openmoji".to_owned());
+      }
+      AddedEmojiPack {
+         name: file.name,
+         url: file.url,
+         naming,
+      }
+   };
+   let sample = crate::emoji_packs::Pack {
+      url:    pack.url.clone(),
+      naming: naming(&pack.naming),
+   }
+   .sample();
+   phoenix_runtime::fetch::get(&sample)
+      .map_err(|err| format!("its picture of \u{1F600} didn't load ({sample}): {err}"))?;
+   let name = pack.name.clone();
+   with_config(|config| {
+      config.emoji_packs.retain(|known| known.url != pack.url);
+      config.emoji_pack = Some(format!("added:{}", pack.url));
+      config.emoji_packs.push(pack);
+   });
+   changed();
+   Ok(name)
+}
+
+pub fn remove_emoji_pack(index: usize) {
+   with_config(|config| {
+      if index >= config.emoji_packs.len() {
+         return;
+      }
+      let pack = config.emoji_packs.remove(index);
+      if config.emoji_pack.as_deref() == Some(format!("added:{}", pack.url).as_str()) {
+         config.emoji_pack = None;
+      }
+   });
+   changed();
 }
 
 /// The emoji pack picked, by key.
@@ -305,14 +411,18 @@ fn with_config<T>(f: impl FnOnce(&mut Config) -> T) -> T {
    f(config)
 }
 
+fn save(config: &Config) {
+   if let Some(path) = path()
+      && let Ok(bytes) = serde_json::to_vec_pretty(config)
+      && let Err(err) = std::fs::write(&path, bytes)
+   {
+      log::warn!("themes: {}: {err}", path.display());
+   }
+}
+
 fn changed() {
    with_config(|config| {
-      if let Some(path) = path()
-         && let Ok(bytes) = serde_json::to_vec_pretty(config)
-         && let Err(err) = std::fs::write(&path, bytes)
-      {
-         log::warn!("themes: {}: {err}", path.display());
-      }
+      save(config);
       let colors = !config.colors.is_empty() && config.colors != "discord";
       ACTIVE.store(
          !config.disabled
@@ -384,22 +494,56 @@ pub fn colors() -> &'static ColorTheme {
       return theme;
    }
    // A theme plugin's, while it runs; Discord's once it stops. Looked up
-   // again only when the pick or the theme plugins change, since this runs
-   // for every batch.
-   static LAST: Mutex<Option<(u64, String, &'static ColorTheme)>> = Mutex::new(None);
+   // again only when the pick, the theme plugins or the start's grace
+   // change, since this runs for every batch.
+   static LAST: Mutex<Option<(u64, bool, String, &'static ColorTheme)>> = Mutex::new(None);
    let generation = phoenix_runtime::plugin_themes::generation();
+   let settled = SETTLED.load(Ordering::Acquire);
    let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
-   if let Some((known, known_id, theme)) = last.as_ref()
+   if let Some((known, known_settled, known_id, theme)) = last.as_ref()
       && *known == generation
+      && *known_settled == settled
       && *known_id == id
    {
       return theme;
    }
-   let theme = all_colors()
+   let live = phoenix_runtime::plugin_themes::provided()
       .into_iter()
-      .find(|theme| theme.id == id)
-      .unwrap_or(&COLOR_THEMES[0]);
-   *last = Some((generation, id, theme));
+      .find_map(|provided| {
+         let spec = provided
+            .colors
+            .iter()
+            .find(|spec| plugin_key(&provided.plugin, &spec.id) == id)?
+            .clone();
+         Some(PickedTheme {
+            plugin: provided.plugin.clone(),
+            spec,
+         })
+      });
+   let theme = match live {
+      Some(picked) => {
+         let theme = leaked(&picked.plugin, &picked.spec);
+         with_config(|config| {
+            if config.picked.as_ref() != Some(&picked) {
+               config.picked = Some(picked);
+               save(config);
+            }
+         });
+         theme
+      },
+      None if !settled => {
+         with_config(|config| {
+            config
+               .picked
+               .as_ref()
+               .filter(|picked| plugin_key(&picked.plugin, &picked.spec.id) == id)
+               .map(|picked| leaked(&picked.plugin, &picked.spec))
+         })
+         .unwrap_or(&COLOR_THEMES[0])
+      },
+      None => &COLOR_THEMES[0],
+   };
+   *last = Some((generation, settled, id, theme));
    theme
 }
 
@@ -502,111 +646,6 @@ pub fn add_icon_pack(url: &str) -> Result<String, String> {
    });
    changed();
    Ok(name)
-}
-
-// ---------------------------------------------------------------------------
-// Theme sources: colors, icon packs and emoji packs from a link or a plugin
-// repository, listed like a theme plugin's.
-
-/// The key a theme source's themes are listed under.
-fn source_key(url: &str) -> String {
-   format!("source:{url}")
-}
-
-/// What a plugin repository's index may add beside its plugins.
-#[derive(serde::Deserialize)]
-struct RepoIndex {
-   #[serde(default)]
-   themes: Option<phoenix_runtime::plugin_themes::SourceFile>,
-}
-
-fn fetch_source(url: &str) -> Result<Vec<u8>, String> {
-   let body = phoenix_runtime::fetch::get(url).map_err(|err| err.to_string())?;
-   if body.len() > PACK_LIMIT {
-      return Err("the file is too large".to_owned());
-   }
-   Ok(body)
-}
-
-/// The theme source links the user added.
-#[must_use]
-pub fn theme_sources() -> Vec<String> {
-   with_config(|config| config.sources.clone())
-}
-
-/// Reads the theme source at `url` and lists its themes. Returns its name and
-/// how many themes it has. Call it off Discord's UI thread.
-pub fn add_theme_source(url: &str) -> Result<(String, usize), String> {
-   let url = url.trim();
-   if !url.starts_with("https://") {
-      return Err("give an https:// link to a theme source".to_owned());
-   }
-   let body = fetch_source(url)?;
-   let file = serde_json::from_slice::<phoenix_runtime::plugin_themes::SourceFile>(&body)
-      .map_err(|err| format!("not a theme source: {err}"))?;
-   let count = file.count();
-   if count == 0 {
-      return Err("the theme source lists no colors, icon packs or emoji packs".to_owned());
-   }
-   let name = file
-      .name
-      .clone()
-      .filter(|name| !name.trim().is_empty())
-      .unwrap_or_else(|| phoenix_runtime::repos::label(url));
-   phoenix_runtime::plugin_themes::register_source(&source_key(url), file)?;
-   with_config(|config| {
-      if !config.sources.iter().any(|known| known == url) {
-         config.sources.push(url.to_owned());
-      }
-   });
-   changed();
-   Ok((name, count))
-}
-
-pub fn remove_theme_source(index: usize) {
-   let removed = with_config(|config| {
-      (index < config.sources.len()).then(|| config.sources.remove(index))
-   });
-   if let Some(url) = removed {
-      phoenix_runtime::plugin_themes::unregister(&source_key(&url));
-      changed();
-   }
-}
-
-/// Lists the themes of every theme source: the links the user added and the
-/// `themes` of each enabled plugin repository's index. Runs at start, off
-/// Discord's UI thread; a source that fails is skipped and logged.
-pub fn load_sources() {
-   for url in theme_sources() {
-      let listed = fetch_source(&url).and_then(|body| {
-         let file = serde_json::from_slice::<phoenix_runtime::plugin_themes::SourceFile>(&body)
-            .map_err(|err| err.to_string())?;
-         phoenix_runtime::plugin_themes::register_source(&source_key(&url), file)
-      });
-      if let Err(err) = listed {
-         log::warn!("theme source {url}: {err}");
-      }
-   }
-   for repo in phoenix_runtime::repos::list() {
-      if !phoenix_runtime::repos::enabled(&repo.url) || !repo.url.starts_with("https://") {
-         continue;
-      }
-      let listed = fetch_source(&repo.url).and_then(|body| {
-         // Most repositories list only plugins, which is no error.
-         let Ok(index) = serde_json::from_slice::<RepoIndex>(&body) else {
-            return Ok(());
-         };
-         match index.themes {
-            Some(file) if file.count() > 0 => {
-               phoenix_runtime::plugin_themes::register_source(&source_key(&repo.url), file)
-            },
-            _ => Ok(()),
-         }
-      });
-      if let Err(err) = listed {
-         log::warn!("themes of repository {}: {err}", repo.url);
-      }
-   }
 }
 
 // ---------------------------------------------------------------------------

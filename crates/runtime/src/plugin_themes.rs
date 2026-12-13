@@ -26,7 +26,7 @@ const MAX_ICONS: usize = 2000;
 
 /// A color theme, recoloring Discord's grays toward `hue` and its blurple
 /// toward `accent`.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ColorSpec {
    pub id:          String,
    pub name:        String,
@@ -92,55 +92,6 @@ pub struct Registration {
    pub icon_packs: Vec<IconPackSpec>,
    #[serde(default)]
    pub emoji_packs: Vec<EmojiPackSpec>,
-}
-
-/// A theme source: a JSON file at a link the user added, or the `themes`
-/// object of a plugin repository's index. It holds what
-/// `phoenix.themePacks.register` takes, and may name itself.
-#[derive(Debug, Default, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SourceFile {
-   #[serde(default)]
-   pub name:        Option<String>,
-   #[serde(default)]
-   pub colors:      Vec<ColorSpec>,
-   #[serde(default)]
-   pub icon_packs:  Vec<IconPackSpec>,
-   #[serde(default)]
-   pub emoji_packs: Vec<EmojiPackSpec>,
-}
-
-impl SourceFile {
-   /// How many themes it holds.
-   #[must_use]
-   pub fn count(&self) -> usize {
-      self.colors.len() + self.icon_packs.len() + self.emoji_packs.len()
-   }
-}
-
-/// Lists the themes in `file` as `source`'s, the way a theme plugin's are,
-/// replacing what it listed before. Unlike a plugin, a source is never kept
-/// in Manage theme plugins.
-pub fn register_source(source: &str, file: SourceFile) -> Result<(), String> {
-   let registration = Registration {
-      colors:      file.colors,
-      icon_packs:  file.icon_packs,
-      emoji_packs: file.emoji_packs,
-   };
-   registration.check()?;
-   {
-      let mut registered = REGISTERED.lock().unwrap_or_else(PoisonError::into_inner);
-      registered.retain(|provided| provided.plugin != source);
-      registered.push(Provided {
-         plugin:      source.to_owned(),
-         colors:      registration.colors,
-         icon_packs:  registration.icon_packs,
-         emoji_packs: registration.emoji_packs,
-      });
-   }
-   GENERATION.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-   crate::refresh_settings();
-   Ok(())
 }
 
 /// One plugin's themes.
@@ -307,15 +258,6 @@ pub fn is_theme_plugin(plugin: &str) -> bool {
 #[cfg(test)]
 mod tests {
    use super::*;
-
-   #[test]
-   fn reads_theme_sources() {
-      let file = r#"{"name":"Ocean","colors":[{"id":"ocean","name":"Ocean","hue":200}],
-         "emojiPacks":[{"id":"tw","name":"Tw","url":"https://example.com/{}.png"}]}"#;
-      let parsed = serde_json::from_str::<SourceFile>(file).unwrap();
-      assert_eq!(parsed.name.as_deref(), Some("Ocean"));
-      assert_eq!(parsed.count(), 2);
-   }
 
    #[test]
    fn checks_ids_ranges_and_image_links() {

@@ -64,7 +64,7 @@ pub const BUILTIN: [Builtin; 5] = [
    Builtin {
       id:     "openmoji",
       name:   "OpenMoji",
-      url:    "https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/72x72/{}.png",
+      url:    "https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@15.1.0/color/72x72/{}.png",
       naming: Naming::OpenMoji,
    },
 ];
@@ -78,6 +78,12 @@ pub struct Pack {
 }
 
 impl Pack {
+   /// The picture of 😀, to check a pack's link.
+   #[must_use]
+   pub fn sample(&self) -> String {
+      self.picture(&['\u{1F600}'])
+   }
+
    /// The picture of the emoji made of `chars`.
    fn picture(&self, chars: &[char]) -> String {
       let joined = chars.contains(&'\u{200D}');
@@ -221,31 +227,78 @@ fn split_span(pack: &Pack, text: &str, size: f64, attrs: &[(phoenix_wire::Key, V
       .collect()
 }
 
+/// The emoji `text` is, when it is one emoji and nothing else (the object
+/// character a picture span carries aside).
+fn single_emoji(text: &str) -> Option<Vec<char>> {
+   let text = text.replace('\u{FFFC}', "");
+   let mut found = runs(text.trim()).into_iter();
+   match (found.next(), found.next()) {
+      (Some(Run::Emoji(emoji)), None) => Some(emoji),
+      _ => None,
+   }
+}
+
+/// Discord's custom emoji, which keep their own pictures.
+fn custom(uri: &str) -> bool {
+   uri.contains("/emojis/")
+}
+
+/// Points the picture in `image`, a span's `image` object, at `pack`'s
+/// picture of `emoji`. Whether it changed.
+fn swap_image(pack: &Pack, image: &mut Value, emoji: &[char]) -> bool {
+   let Value::Obj(fields) = image else {
+      return false;
+   };
+   let Some((_, Value::Str(uri))) = fields.iter_mut().find(|(key, _)| *key == Prop::URI.key())
+   else {
+      return false;
+   };
+   if custom(uri) {
+      return false;
+   }
+   let picture = pack.picture(emoji);
+   if *uri == picture {
+      return false;
+   }
+   report::swapped(uri, &picture);
+   *uri = picture;
+   true
+}
+
 /// Rewrites spans in `spans` that hold emoji. Whether any did.
 fn rewrite_spans(pack: &Pack, spans: &mut Vec<Value>, size: f64) -> bool {
    let mut changed = false;
    let mut out = Vec::with_capacity(spans.len());
-   for span in spans.drain(..) {
-      let Value::Obj(fields) = &span else {
+   for mut span in spans.drain(..) {
+      let Value::Obj(fields) = &mut span else {
          out.push(span);
          continue;
       };
-      // A span already drawing a picture, like a custom emoji, stays.
-      let pictured = fields.iter().any(|(key, _)| *key == prop!("image").key());
       let text = fields.iter().find_map(|(key, value)| {
          match value {
             Value::Str(text) if *key == Prop::TEXT.key() => Some(text.clone()),
             _ => None,
          }
       });
+      // Discord draws many emoji itself, as a picture span: the pack's
+      // picture takes its place when the span says which emoji it is.
+      if let Some((_, image)) = fields.iter_mut().find(|(key, _)| *key == prop!("image").key()) {
+         match text.as_deref().and_then(single_emoji) {
+            Some(emoji) => changed |= swap_image(pack, image, &emoji),
+            None => report::kept(image),
+         }
+         out.push(span);
+         continue;
+      }
       match text {
-         Some(text) if !pictured && has_emoji(&text) => {
+         Some(text) if has_emoji(&text) => {
             let attrs = fields
                .iter()
                .filter(|(key, _)| *key != Prop::TEXT.key())
                .cloned()
                .collect::<Vec<_>>();
             out.extend(split_span(pack, &text, size, &attrs));
+            report::drawn(pack, &text);
             changed = true;
          },
          _ => out.push(span),
@@ -253,6 +306,142 @@ fn rewrite_spans(pack: &Pack, spans: &mut Vec<Value>, size: f64) -> bool {
    }
    *spans = out;
    changed
+}
+
+/// The host of the pack in use, so [`loads`] can tell the host's answers
+/// about its pictures from the rest.
+static HOST: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+fn watch_host(pack: &Pack) {
+   let host = pack
+      .url
+      .split_once("://")
+      .and_then(|(_, rest)| rest.split('/').next())
+      .unwrap_or_default();
+   let mut known = HOST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+   if *known != host {
+      host.clone_into(&mut known);
+   }
+}
+
+/// Writes to the Console what the host says about a pack picture (an image
+/// that loaded or failed), so a pack whose pictures never load shows why.
+/// `frame` is a dispatch frame from the host.
+pub fn loads(frame: &[u8]) {
+   let host = HOST.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+   if host.is_empty() || memchr::memmem::find(frame, host.as_bytes()).is_none() {
+      return;
+   }
+   let Ok(items) = phoenix_wire::decode_dispatch(frame) else {
+      return;
+   };
+   for item in items {
+      let phoenix_wire::DispatchEvent::Host { event, args, .. } = item.event else {
+         continue;
+      };
+      let mut said = format!("{args:?}");
+      if said.len() > 300 {
+         let mut cut = 300;
+         while !said.is_char_boundary(cut) {
+            cut -= 1;
+         }
+         said.truncate(cut);
+      }
+      report::host_said(event, &said);
+   }
+}
+
+/// Lines in Rusty's Console saying what the emoji pack met, so a pack that
+/// changes nothing can be told apart from one whose pictures don't load.
+/// Only code points and the start of picture links are written, never text.
+mod report {
+   use std::sync::Mutex;
+
+   use phoenix_ui_mobile::Prop;
+   use phoenix_wire::Value;
+
+   /// Each kind of line is written once per run, at most this many in all.
+   const MAX: usize = 16;
+   static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+   fn once(key: String, line: impl FnOnce() -> String) {
+      let mut said = SAID.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+      if said.len() >= MAX || said.contains(&key) {
+         return;
+      }
+      said.push(key);
+      drop(said);
+      log::info!("emoji pack: {}", line());
+   }
+
+   /// `uri` up to its first path segment, without a query.
+   fn prefix(uri: &str) -> String {
+      let uri = uri.split(['?', '#']).next().unwrap_or(uri);
+      let (scheme, rest) = uri.split_once("://").unwrap_or(("", uri));
+      let mut parts = rest.split('/');
+      let host = parts.next().unwrap_or_default();
+      match parts.next() {
+         Some(first) => format!("{scheme}://{host}/{first}/…"),
+         None => format!("{scheme}://{host}"),
+      }
+   }
+
+   fn points(text: &str) -> String {
+      text
+         .chars()
+         .filter(|ch| !ch.is_alphanumeric() && !ch.is_whitespace())
+         .take(8)
+         .map(|ch| format!("U+{:04X}", u32::from(ch)))
+         .collect::<Vec<_>>()
+         .join(" ")
+   }
+
+   pub(super) fn drawn(pack: &super::Pack, text: &str) {
+      once("drawn".to_owned(), || {
+         format!(
+            "drawing emoji in text as pictures from {} (first: {})",
+            prefix(&pack.url),
+            points(text)
+         )
+      });
+   }
+
+   pub(super) fn swapped(from: &str, to: &str) {
+      let from = prefix(from);
+      once(format!("swap {from}"), || {
+         format!("replacing Discord's emoji pictures from {from} with {}", prefix(to))
+      });
+   }
+
+   pub(super) fn kept(image: &Value) {
+      let Value::Obj(fields) = image else {
+         return;
+      };
+      let Some((_, Value::Str(uri))) = fields.iter().find(|(key, _)| *key == Prop::URI.key())
+      else {
+         return;
+      };
+      if super::custom(uri) || uri.starts_with("res://ic_") {
+         return;
+      }
+      let from = prefix(uri);
+      once(format!("kept {from}"), || {
+         format!("left a picture from {from} alone: it doesn't say which emoji it is")
+      });
+   }
+
+   pub(super) fn host_said(event: u16, args: &str) {
+      once(format!("host {event}"), || {
+         format!("the host answered event {event} about a pack picture: {args}")
+      });
+   }
+
+   pub(super) fn image_view(from: &str, to: &str) {
+      let from = prefix(from);
+      once(format!("view {from}"), || {
+         format!("replacing emoji images from {from} with {}", prefix(to))
+      });
+   }
 }
 
 /// Text views this gave spans in place of their text, so an update that sets
@@ -268,6 +457,7 @@ static PICTURED: std::sync::Mutex<Option<std::collections::HashSet<i32>>> =
 /// sets new text on a row this drew spans on clears them, or the row would
 /// keep the last message's pictures.
 pub fn apply(ops: &mut [Op], pack: &Pack) -> bool {
+   watch_host(pack);
    let mut guard = PICTURED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
    let pictured = guard.get_or_insert_with(Default::default);
    let mut changed = false;
@@ -287,6 +477,26 @@ pub fn apply(ops: &mut [Op], pack: &Pack) -> bool {
          Some(Value::F64(size)) => *size,
          _ => 16.0,
       } * 1.15;
+      // An image Discord labels with the emoji it shows, as reactions and the
+      // picker draw them.
+      let label = props.iter().find_map(|(key, value)| {
+         match value {
+            Value::Str(label) if *key == Prop::ACCESSIBILITY_LABEL => single_emoji(label),
+            _ => None,
+         }
+      });
+      if let Some(emoji) = label
+         && let Some((_, Value::Str(uri))) = props.iter_mut().find(|(key, _)| *key == Prop::URI)
+         && !custom(uri)
+         && !uri.starts_with("res://ic_")
+      {
+         let picture = pack.picture(&emoji);
+         if *uri != picture {
+            report::image_view(uri, &picture);
+            *uri = picture;
+            changed = true;
+         }
+      }
       let spans = props.iter_mut().find(|(key, _)| *key == prop!("spans"));
       if let Some((_, Value::Arr(spans))) = spans {
          changed |= rewrite_spans(pack, spans, size);
@@ -302,6 +512,7 @@ pub fn apply(ops: &mut [Op], pack: &Pack) -> bool {
          continue;
       };
       if has_emoji(text) {
+         report::drawn(pack, text);
          let spans = split_span(pack, text, size, &[]);
          if create {
             props.remove(at);

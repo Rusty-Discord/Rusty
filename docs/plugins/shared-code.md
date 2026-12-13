@@ -43,7 +43,7 @@ Check that a package runs in QuickJS: no Node APIs, no DOM, no `URLSearchParams`
 | --- | --- |
 | A command library | `phoenix.commands.register` is already the shared API. |
 | A toast or notification API | `phoenix.ui.toast` / `notify`. |
-| A theming API (Painter, Themes API) | `phoenix.themePacks` and [theme sources](themes.md#theme-sources). |
+| A theming API (Painter, Themes API) | `phoenix.themePacks`. |
 | An action sheet patcher | `phoenix.ui.addMessageAction` and `choose`. |
 | A plugin that shares data with others (like AML's API) | Each plugin keeps its own data. Merge the features into one plugin, or let users export data as text (`showSheet` with a Copy option). |
 

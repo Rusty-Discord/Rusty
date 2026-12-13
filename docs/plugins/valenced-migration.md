@@ -182,7 +182,7 @@ if (picked === 0) remove();
 | Export | Rusty |
 | --- | --- |
 | `getAssetByName`, `getAssetIdByName`, `getAssetsByName`, `getAssets` | Icons are `res://ic_mana_*` strings. `phoenix.ui.icon("CopyIcon")` gives `res://ic_mana_copy`. |
-| `registerAsset`, `addAssetOverride`, `removeAssetOverride`, `getCustomAssets`, `setPreferredAssetType` | An icon pack: `phoenix.themePacks.register({ iconPacks: [{ id, name, icons: { ic_mana_home: "https://..." } }] })`, or a [theme source](themes.md#theme-sources). |
+| `registerAsset`, `addAssetOverride`, `removeAssetOverride`, `getCustomAssets`, `setPreferredAssetType` | An icon pack: `phoenix.themePacks.register({ iconPacks: [{ id, name, icons: { ic_mana_home: "https://..." } }] })` |
 | `onAssetRegistered`, `onAnyAssetRegistered` | No equivalent. |
 
 ### `@valenced/utils/*`
@@ -222,7 +222,7 @@ if (picked === 0) remove();
 | Emoji packs | `emojiPacks: [{ id, name, url: "https://.../{}.png", naming }]` |
 | Font packs | None from plugins: the user imports a `.ttf`/`.otf` under **Themes > Fonts**, or a plugin calls `phoenix.ui.importFont()` and `setDefaultFont("imported")`. |
 
-The same objects work without a plugin as a [theme source](themes.md#theme-sources). Mark a theme plugin's manifest or index entry with `type: "theme"`.
+Mark a theme plugin's manifest or index entry with `type: "theme"`.
 
 ## Design components
 

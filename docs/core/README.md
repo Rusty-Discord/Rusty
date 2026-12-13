@@ -40,7 +40,7 @@ How Rusty itself works, for people changing the loader, the runtime, the patcher
 | [Runtime](runtime.md) | QuickJS and wasmtime, permissions, the scanner, the console. |
 | [Mobile UI ops and capture](ui-ops.md) | How Rusty reads and writes Phoenix's UI, and the capture tool. |
 | [Repositories and updates](repositories-updates.md) | Plugin repositories, channels, plugin and Rusty updates. |
-| [Theming](theming.md) | Colors, icons, emoji, fonts, theme sources. |
+| [Theming](theming.md) | Colors, icons, emoji, fonts, theme plugins. |
 | [Recovery](recovery.md) | Recovery Mode and what survives a broken plugin. |
 | [Build, CI and releases](build-release.md) | Building, `main` as stable and `beta` as prerelease, the manager's pins. |
 | [Contributing](contributing.md) | Sending changes. |

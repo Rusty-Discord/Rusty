@@ -177,6 +177,9 @@ fn ops(batch: &[u8]) -> (Action, MutexGuard<'static, ()>) {
 /// A host-to-guest dispatch frame, through Discord's replies, host events and
 /// the sinks.
 fn dispatched(payload: &[u8]) -> Action {
+   if crate::theming::active() {
+      crate::emoji_packs::loads(payload);
+   }
    let mut replaced = match discord::filter(payload) {
       Action::Drop => return Action::Drop,
       Action::Pass => None,

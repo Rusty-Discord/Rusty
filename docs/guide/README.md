@@ -16,7 +16,7 @@ Rusty is a Discord client mod for **Android and iOS**. It runs inside **Phoenix*
 | [Install on iOS](install-ios.md) | The IPA and sideloading (AltStore, SideStore, Sideloadly, KravaSigner). |
 | [Plugins and repositories](addons.md) | Browse, repositories, channels and versions, installing from a file or link, the scanner, Block Telemetry. |
 | [Updating plugins](updating-plugins.md) | Automatic updates, holding a version, following a channel. |
-| [Themes](themes.md) | Colors, fonts, icons, emoji packs, theme sources, theme plugins, Reset. |
+| [Themes](themes.md) | Colors, fonts, icons, emoji packs, theme plugins, Reset. |
 | [Updating Rusty](updating.md) | How new Rusty versions reach Android and iOS, and why Discord is pinned. |
 | [Safety, Terms of Service and privacy](safety.md) | The risks, what Rusty sends, what plugins can reach. |
 | [Common issues and recovery](troubleshooting.md) | Recovery Mode, install errors, the iOS "Get Nitro" screen, and more. |

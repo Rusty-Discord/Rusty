@@ -20,7 +20,7 @@ Rusty is a Discord client mod for **Android and iOS**. It runs inside **Phoenix*
 | [Install on iOS](install-ios.md) | The IPA and sideloading (AltStore, SideStore, Sideloadly, KravaSigner). |
 | [Plugins and repositories](addons.md) | Browse, repositories, channels and versions, installing from a file or link, the scanner, Block Telemetry. |
 | [Updating plugins](updating-plugins.md) | Automatic updates, holding a version, following a channel. |
-| [Themes](themes.md) | Colors, fonts, icons, emoji packs, theme sources, theme plugins, Reset. |
+| [Themes](themes.md) | Colors, fonts, icons, emoji packs, theme plugins, Reset. |
 | [Updating Rusty](updating.md) | How new Rusty versions reach Android and iOS, and why Discord is pinned. |
 | [Safety, Terms of Service and privacy](safety.md) | The risks, what Rusty sends, what plugins can reach. |
 | [Common issues and recovery](troubleshooting.md) | Recovery Mode, install errors, the iOS "Get Nitro" screen, and more. |
@@ -60,7 +60,7 @@ Only these are official. Anything else (other APKs or IPAs, "Rusty Pro", paid ve
 - Color themes recolor Discord's surfaces, including Rusty's pages.
 - Fonts: Discord's gg sans, your phone's font, or a `.ttf`/`.otf` from a file or a link.
 - Icon packs, emoji packs (Twemoji, Apple, Google, Noto, OpenMoji, and packs from plugins).
-- **Theme plugins** and **theme sources** (a JSON link) add more; **Reset** and **Disable all theming features** undo everything.
+- **Theme plugins** add more; **Reset** and **Disable all theming features** undo everything.
 
 ## Privacy and behavior
 
@@ -245,11 +245,11 @@ Every update goes through the [plugin scanner](addons.md#the-plugin-scanner) and
 
 # Themes
 
-**Settings > Rusty > Themes** has four cards: **Colors**, **Fonts**, **Icons** and **Emojis**. Choices from theme plugins, theme sources and repositories show under the built-in ones, in **From theme plugins and sources**.
+**Settings > Rusty > Themes** has four cards: **Colors**, **Fonts**, **Icons** and **Emojis**. Choices from installed theme plugins show under the built-in ones, in **From theme plugins**.
 
 ## Colors
 
-Color themes recolor Discord's surfaces (chats, DMs, the server list) and Rusty's pages. They come from theme plugins (for example **Rusty Color Themes**: Ocean, Forest, Ember, Midnight), theme sources and repositories. Picking one asks to reload Discord so it reaches every screen.
+Color themes recolor Discord's surfaces (chats, DMs, the server list) and Rusty's pages. Rusty ships only Discord's own colors; every other theme comes from a theme plugin you installed (for example **Rusty Color Themes**: Ocean, Forest, Ember, Midnight). Picking one asks to reload Discord so it reaches every screen.
 
 Discord's own native switches outside Rusty's pages may keep Discord's colors.
 
@@ -267,11 +267,7 @@ Pick an icon pack from the list. The field under the list, **Icon pack URL**, ad
 
 ## Emojis
 
-Emoji packs draw their own picture for each emoji in messages, reactions and names: **Twemoji**, **Apple**, **Google**, **Noto**, **OpenMoji**, and packs from theme plugins and sources. Pictures load from the internet the first time they show. Emoji packs apply after a reload.
-
-## Theme sources
-
-A theme source is a link to a JSON file with color themes, icon packs and emoji packs, no plugin needed. Add one under **Theme source URL** > **Add theme source**; remove it from **Theme sources**. Sources load again at every start. A plugin repository whose index has a `themes` section adds its themes the same way.
+Emoji packs draw their own picture for each emoji in messages, reactions and names: **Twemoji**, **Apple**, **Google**, **Noto**, **OpenMoji**, and packs from theme plugins. **Emoji pack URL** under the list adds a pack from a link: either a picture link with `{}` where the emoji's file name goes, or a JSON file with `name`, `url` and an optional `naming`. Pictures load from the internet the first time they show. Emoji packs apply after a reload. Settings > Rusty > Console shows lines starting `emoji pack:` that say what the pack replaced.
 
 ## Theme plugins
 
@@ -279,7 +275,7 @@ Theme plugins don't show on the Plugins page: they are under **Themes > Manage t
 
 ## Reset and turning theming off
 
-- **Reset** goes back to Discord's colors, icons and emoji. Installed packs and sources stay for later; the font stays as picked under **Fonts**.
+- **Reset** goes back to Discord's colors, icons and emoji. Installed packs stay for later; the font stays as picked under **Fonts**.
 - **Disable all theming features** turns theming off entirely; **Enable theming** in the same place turns it back on.
 
 
@@ -465,7 +461,6 @@ Start with a script plugin unless you need Rust. Both install the same ways: fro
 | Publish it | [Publishing](publishing.md) (community pull requests, channels, versions, theme plugins) and the [index format](repositories.md) |
 | Bring a Valenced plugin over | [Porting from Valenced](porting-with-ai.md) |
 | Look up what a `@valenced/*` module, Design component, Flux event or store becomes | [Valenced migration reference](valenced-migration.md) (with three full worked ports) |
-| Add themes without a plugin | [Theme sources](themes.md#theme-sources) |
 | Have an AI model (any size) write a plugin | [Step by step for AI models](ai-step-by-step.md) |
 | Know what Rusty blocks | [Safety](safety.md) |
 
@@ -1278,32 +1273,6 @@ phoenix.themePacks.register({
 
 Rusty draws each emoji in messages, reactions and names as the pack's picture, inline like a custom emoji. A picture that doesn't exist draws nothing, so name every file the way `naming` says.
 
-## Theme sources
-
-Colors, icon packs and emoji packs don't need a plugin. A theme source is an `https://` JSON file with the same objects `register` takes:
-
-```json
-{
-  "name": "Ocean",
-  "colors": [
-    { "id": "ocean", "name": "Ocean", "description": "Blue surfaces",
-      "hue": 200, "saturation": 0.4, "darken": 0.9, "accent": 4283983346 }
-  ],
-  "iconPacks": [
-    { "id": "round", "name": "Round", "icons": { "ic_mana_home": "https://example.com/home.png" } }
-  ],
-  "emojiPacks": [
-    { "id": "tw", "name": "Twemoji 15", "url": "https://cdn.example.com/72x72/{}.png", "naming": "twemoji" }
-  ]
-}
-```
-
-- Users add one under **Themes**, **Theme source URL** > **Add theme source**, and remove it from **Theme sources**. Saved sources load again at every start.
-- `name` is optional (the link is shown instead). Unknown keys are refused, and so is a file over 1 MiB. The ranges and limits are the ones in [Fields](#fields); JSON has no hex literals, so write `accent` as a decimal number (`0xff5b8def` is `4284190191`).
-- A plugin repository can carry the same object as `themes` in its index (see [Repositories](repositories.md#named-indexes-channels-versions-and-theme-plugins)).
-
-Everything from plugins, sources and repositories shows on **Themes > Colors / Icons / Emojis** under the built-in choices.
-
 ## Fonts
 
 Phones have no font packs from plugins. **Themes > Fonts** offers Discord's gg sans, the phone's own font, or a `.ttf`/`.otf` file the user imports; fonts apply after Discord restarts. A plugin can drive the same choice on mobile:
@@ -1619,13 +1588,11 @@ An index can also be an object that names the repository:
 {
   "name": "My Repository",
   "description": "Plugins by me",
-  "plugins": [ { "name": "hello-world", "version": "1.1.0", "url": "hello-world.js", "sha256": "..." } ],
-  "themes": { "colors": [], "iconPacks": [], "emojiPacks": [] }
+  "plugins": [ { "name": "hello-world", "version": "1.1.0", "url": "hello-world.js", "sha256": "..." } ]
 }
 ```
 
 - `name` is what Rusty shows for the repository (Repositories list, Browse, filters, the plugin sheet). Without one, Rusty shows `owner/repo` for GitHub links, else the host and path.
-- `themes` (optional) adds color themes, icon packs and emoji packs from the repository, in the [theme source format](themes.md#theme-sources). An array index has none.
 
 Each entry may also carry, in both the array and the object form:
 
@@ -1737,7 +1704,7 @@ Check that a package runs in QuickJS: no Node APIs, no DOM, no `URLSearchParams`
 | --- | --- |
 | A command library | `phoenix.commands.register` is already the shared API. |
 | A toast or notification API | `phoenix.ui.toast` / `notify`. |
-| A theming API (Painter, Themes API) | `phoenix.themePacks` and [theme sources](themes.md#theme-sources). |
+| A theming API (Painter, Themes API) | `phoenix.themePacks`. |
 | An action sheet patcher | `phoenix.ui.addMessageAction` and `choose`. |
 | A plugin that shares data with others (like AML's API) | Each plugin keeps its own data. Merge the features into one plugin, or let users export data as text (`showSheet` with a Copy option). |
 
@@ -2069,7 +2036,7 @@ if (picked === 0) remove();
 | Export | Rusty |
 | --- | --- |
 | `getAssetByName`, `getAssetIdByName`, `getAssetsByName`, `getAssets` | Icons are `res://ic_mana_*` strings. `phoenix.ui.icon("CopyIcon")` gives `res://ic_mana_copy`. |
-| `registerAsset`, `addAssetOverride`, `removeAssetOverride`, `getCustomAssets`, `setPreferredAssetType` | An icon pack: `phoenix.themePacks.register({ iconPacks: [{ id, name, icons: { ic_mana_home: "https://..." } }] })`, or a [theme source](themes.md#theme-sources). |
+| `registerAsset`, `addAssetOverride`, `removeAssetOverride`, `getCustomAssets`, `setPreferredAssetType` | An icon pack: `phoenix.themePacks.register({ iconPacks: [{ id, name, icons: { ic_mana_home: "https://..." } }] })` |
 | `onAssetRegistered`, `onAnyAssetRegistered` | No equivalent. |
 
 ### `@valenced/utils/*`
@@ -2109,7 +2076,7 @@ if (picked === 0) remove();
 | Emoji packs | `emojiPacks: [{ id, name, url: "https://.../{}.png", naming }]` |
 | Font packs | None from plugins: the user imports a `.ttf`/`.otf` under **Themes > Fonts**, or a plugin calls `phoenix.ui.importFont()` and `setDefaultFont("imported")`. |
 
-The same objects work without a plugin as a [theme source](themes.md#theme-sources). Mark a theme plugin's manifest or index entry with `type: "theme"`.
+Mark a theme plugin's manifest or index entry with `type: "theme"`.
 
 ## Design components
 
@@ -3486,7 +3453,7 @@ A plugin that registers anything becomes a theme plugin: it moves from the Plugi
 
 ## Pitfalls
 
-- `accent` and `dots` are ARGB numbers; in JSON (theme sources) write them as decimals.
+- `accent` and `dots` are ARGB numbers.
 - Every image link must be `https://`.
 - Check the Console after loading: `register` throws with the reason.
 
@@ -3675,7 +3642,7 @@ How Rusty itself works, for people changing the loader, the runtime, the patcher
 | [Runtime](runtime.md) | QuickJS and wasmtime, permissions, the scanner, the console. |
 | [Mobile UI ops and capture](ui-ops.md) | How Rusty reads and writes Phoenix's UI, and the capture tool. |
 | [Repositories and updates](repositories-updates.md) | Plugin repositories, channels, plugin and Rusty updates. |
-| [Theming](theming.md) | Colors, icons, emoji, fonts, theme sources. |
+| [Theming](theming.md) | Colors, icons, emoji, fonts, theme plugins. |
 | [Recovery](recovery.md) | Recovery Mode and what survives a broken plugin. |
 | [Build, CI and releases](build-release.md) | Building, `main` as stable and `beta` as prerelease, the manager's pins. |
 | [Contributing](contributing.md) | Sending changes. |
@@ -3875,7 +3842,6 @@ Developers use captures to copy Discord's exact native layouts into `templates.j
 - `index_url` accepts an `https://` index, `owner/repo` or `https://github.com/owner/repo` (both mean `releases/latest/download/external.json`), and a site folder (`/index.json` is tried).
 - `parse_index` reads an array of entries, an object `{ name, description, plugins, themes }`, or Valenced's `{ format: 1, plugins: { id: ... } }`. Entries may carry `versions`, `channels`, `type`/`tags`, `author`, `contributors`, `sha256`. Indexes over 1 MiB are refused.
 - `plugin-sources.json` records which repository each plugin came from: it updates only from there. `plugin-refs.json` holds each plugin's channel or pinned version; `held-plugins.json` the plugins kept at their version; `repos-disabled.json` the repositories turned off; `repo-names.json` the names indexes gave.
-- Theme sources from repository indexes (`themes`) are read by theming, not here.
 
 ## Plugin updates (`crates/runtime/src/update.rs`)
 
@@ -3907,10 +3873,7 @@ Phoenix draws everything from UI-op batches, so a color theme **recolors the col
 ## Where themes come from
 
 1. **Theme plugins**: `phoenix.themePacks.register` (`crates/runtime/src/plugin_themes.rs`). A plugin that registered anything is a theme plugin: it leaves the Plugins page for **Manage theme plugins**, and stopping it takes its themes away (a pick naming one falls back to Discord's).
-2. **Theme sources**: an `https` JSON file added on the Themes page (`plugin_themes.rs`, `SourceFile` and `register_source`; `theming.rs`, `add_theme_source` and `load_sources`). Unknown keys are refused, files over 1 MiB too. Saved in `themes.json` (`sources`) and loaded at every start.
-3. **Repositories**: any enabled repository whose index is an object with a top-level `themes` object in the source format.
-
-All three land in the same lists on Themes > Colors, Icons and Emojis.
+Theme plugins are the only source of color themes besides Discord's own. The picked plugin theme is saved in `themes.json` (`picked`) as it last registered, and used from the first batch of a start until the plugin registers again (or for 10 s, after which a theme whose plugin didn't come back falls back to Discord's). This keeps `AppState.setTheme` and the first screens on the same theme. Icon packs and emoji packs can also be added by link on their pages.
 
 ## Limits
 

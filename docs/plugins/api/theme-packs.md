@@ -33,6 +33,6 @@ A plugin that registers anything becomes a theme plugin: it moves from the Plugi
 
 ## Pitfalls
 
-- `accent` and `dots` are ARGB numbers; in JSON (theme sources) write them as decimals.
+- `accent` and `dots` are ARGB numbers.
 - Every image link must be `https://`.
 - Check the Console after loading: `register` throws with the reason.

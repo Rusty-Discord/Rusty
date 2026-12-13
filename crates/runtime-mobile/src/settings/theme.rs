@@ -113,8 +113,16 @@ pub fn themed_call(frame: &[u8]) -> Option<Vec<u8>> {
    .collect::<Vec<_>>();
    let mut call = HostCall::decode(frame).ok()?;
    if !crate::theming::recolor_host_theme(&mut call.args, &keys) {
+      log::info!(
+         "themes: Discord's background kept its colors ({} is picked)",
+         crate::theming::colors().name
+      );
       return None;
    }
+   log::info!(
+      "themes: Discord's background recolored for {}",
+      crate::theming::colors().name
+   );
    // `encode` zeroes the call number, which the original header carries.
    let mut themed = call.encode();
    let head = frame.get(..CALL_HEAD)?;

@@ -12,10 +12,7 @@ Phoenix draws everything from UI-op batches, so a color theme **recolors the col
 ## Where themes come from
 
 1. **Theme plugins**: `phoenix.themePacks.register` (`crates/runtime/src/plugin_themes.rs`). A plugin that registered anything is a theme plugin: it leaves the Plugins page for **Manage theme plugins**, and stopping it takes its themes away (a pick naming one falls back to Discord's).
-2. **Theme sources**: an `https` JSON file added on the Themes page (`plugin_themes.rs`, `SourceFile` and `register_source`; `theming.rs`, `add_theme_source` and `load_sources`). Unknown keys are refused, files over 1 MiB too. Saved in `themes.json` (`sources`) and loaded at every start.
-3. **Repositories**: any enabled repository whose index is an object with a top-level `themes` object in the source format.
-
-All three land in the same lists on Themes > Colors, Icons and Emojis.
+Theme plugins are the only source of color themes besides Discord's own. The picked plugin theme is saved in `themes.json` (`picked`) as it last registered, and used from the first batch of a start until the plugin registers again (or for 10 s, after which a theme whose plugin didn't come back falls back to Discord's). This keeps `AppState.setTheme` and the first screens on the same theme. Icon packs and emoji packs can also be added by link on their pages.
 
 ## Limits
 

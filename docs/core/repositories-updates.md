@@ -6,7 +6,6 @@
 - `index_url` accepts an `https://` index, `owner/repo` or `https://github.com/owner/repo` (both mean `releases/latest/download/external.json`), and a site folder (`/index.json` is tried).
 - `parse_index` reads an array of entries, an object `{ name, description, plugins, themes }`, or Valenced's `{ format: 1, plugins: { id: ... } }`. Entries may carry `versions`, `channels`, `type`/`tags`, `author`, `contributors`, `sha256`. Indexes over 1 MiB are refused.
 - `plugin-sources.json` records which repository each plugin came from: it updates only from there. `plugin-refs.json` holds each plugin's channel or pinned version; `held-plugins.json` the plugins kept at their version; `repos-disabled.json` the repositories turned off; `repo-names.json` the names indexes gave.
-- Theme sources from repository indexes (`themes`) are read by theming, not here.
 
 ## Plugin updates (`crates/runtime/src/update.rs`)
 

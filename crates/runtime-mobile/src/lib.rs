@@ -234,6 +234,7 @@ impl Platform for Mobile {
          phoenix_runtime::set_remote_shell_enabled(false);
       }
       phoenix_runtime::remote::ensure_started();
+      theming::settle_later();
       #[cfg(target_os = "android")]
       if let Some(state) = phoenix_runtime::state() {
          manager::forget_update(&state.files_dir());

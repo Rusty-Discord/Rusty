@@ -371,10 +371,10 @@ impl Settings {
             | Press::AddIconPack
             | Press::PickFont(_)
             | Press::PickEmojiPack(_)
+            | Press::AddEmojiPack
+            | Press::RemoveEmojiPack(_)
             | Press::ImportFont
             | Press::AddFont
-            | Press::AddThemeSource
-            | Press::RemoveThemeSource(_)
             | Press::ResetThemes
             | Press::ToggleTheming
             | Press::RefreshRepos
@@ -391,7 +391,7 @@ impl Settings {
             | Field::AddRepo
             | Field::IconPack
             | Field::FontUrl
-            | Field::ThemeSource),
+            | Field::EmojiPack),
          ) => {
             self.cleared_after(field)
          },
@@ -551,7 +551,7 @@ impl Settings {
       match kind {
          PageKind::Main => (TITLE.to_owned(), main_sections()),
          PageKind::Themes => {
-            ("Themes".to_owned(), themes_sections(self.draft(Field::ThemeSource)))
+            ("Themes".to_owned(), themes_sections())
          },
          PageKind::ThemeColors => ("Colors".to_owned(), theme_colors_sections()),
          PageKind::ThemeIcons => {
@@ -560,7 +560,9 @@ impl Settings {
          PageKind::ThemeFonts => {
             ("Fonts".to_owned(), theme_fonts_sections(self.draft(Field::FontUrl)))
          },
-         PageKind::ThemeEmojis => ("Emojis".to_owned(), layout::theme_emojis_sections()),
+         PageKind::ThemeEmojis => {
+            ("Emojis".to_owned(), layout::theme_emojis_sections(self.draft(Field::EmojiPack)))
+         },
          PageKind::ThemePlugins => {
             ("Theme plugins".to_owned(), layout::theme_plugins_sections(&self.plugins))
          },

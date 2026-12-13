@@ -18,7 +18,7 @@
 - Color themes recolor Discord's surfaces, including Rusty's pages.
 - Fonts: Discord's gg sans, your phone's font, or a `.ttf`/`.otf` from a file or a link.
 - Icon packs, emoji packs (Twemoji, Apple, Google, Noto, OpenMoji, and packs from plugins).
-- **Theme plugins** and **theme sources** (a JSON link) add more; **Reset** and **Disable all theming features** undo everything.
+- **Theme plugins** add more; **Reset** and **Disable all theming features** undo everything.
 
 ## Privacy and behavior
 

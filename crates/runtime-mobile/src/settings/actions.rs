@@ -88,11 +88,11 @@ fn submit(field: Field) {
             },
          }
       },
-      Field::ThemeSource if !input.is_empty() => {
-         match crate::theming::add_theme_source(input) {
-            Ok((name, count)) => toast(&format!("Added {name}: {count} themes")),
+      Field::EmojiPack if !input.is_empty() => {
+         match crate::theming::add_emoji_pack(input) {
+            Ok(name) => toast(&format!("Added {name}")),
             Err(err) => {
-               toast(&format!("Couldn't add the theme source: {err}"));
+               toast(&format!("Couldn't add the emoji pack: {err}"));
                settings().drafts.insert(field, draft);
             },
          }
@@ -152,7 +152,7 @@ fn submit(field: Field) {
       | Field::SearchBrowse
       | Field::IconPack
       | Field::FontUrl
-      | Field::ThemeSource
+      | Field::EmojiPack
       | Field::Code(_) => {},
    }
 }
@@ -369,14 +369,11 @@ fn press(pressed: Press) {
          });
          crate::theming::set_emoji_pack(key);
       },
+      Press::AddEmojiPack => submit(Field::EmojiPack),
+      Press::RemoveEmojiPack(index) => crate::theming::remove_emoji_pack(index),
       Press::PickFont(face) => pick_font(face),
       Press::ImportFont => import_font(),
       Press::AddFont => submit(Field::FontUrl),
-      Press::AddThemeSource => submit(Field::ThemeSource),
-      Press::RemoveThemeSource(index) => {
-         crate::theming::remove_theme_source(index);
-         toast("Removed the theme source");
-      },
       Press::CopyCaptures => {
          match crate::capture::next_part() {
             None => toast("Nothing captured yet"),

@@ -252,16 +252,16 @@ enum Press {
    ImportFont,
    /// Installs the font linked in [`Field::FontUrl`].
    AddFont,
-   /// Adds the theme source linked in [`Field::ThemeSource`].
-   AddThemeSource,
-   /// Removes a theme source, by its place in `theming::theme_sources`.
-   RemoveThemeSource(usize),
    ResetThemes,
    ToggleTheming,
    /// The Emojis page, and an emoji pack on it by its index in
    /// `theming::emoji_choices`, or the phone's emoji.
    OpenThemeEmojis,
    PickEmojiPack(Option<u16>),
+   /// Adds the emoji pack linked in [`Field::EmojiPack`].
+   AddEmojiPack,
+   /// Removes an emoji pack added by link, by its place among them.
+   RemoveEmojiPack(usize),
    CopyCaptures,
    ClearCaptures,
    Toggle(usize),
@@ -338,8 +338,8 @@ enum Field {
    IconPack,
    /// A font file's address, installed on submit.
    FontUrl,
-   /// A theme source's address, added on submit.
-   ThemeSource,
+   /// An emoji pack's address, added on submit.
+   EmojiPack,
    /// A text or number setting, indexed like [`Press::Setting`].
    Setting(usize, usize),
    /// A plugin's code, by its index in [`phoenix_runtime::plugins`].
@@ -537,7 +537,7 @@ pub fn start() {
                      | Field::SearchBrowse
                      | Field::IconPack
                      | Field::FontUrl
-                     | Field::ThemeSource => true,
+                     | Field::EmojiPack => true,
                      Field::Setting(index, _) | Field::Code(index) => {
                         old.get(index)
                            .is_some_and(|name| names.get(index).is_some_and(|new| new == name))
@@ -560,7 +560,6 @@ pub fn start() {
    });
    // Plugins update on their own; a newer Rusty shows its notice.
    thread::spawn(phoenix_runtime::update::check_and_notify);
-   thread::spawn(crate::theming::load_sources);
 }
 
 /// Closes the open sheet or dialog now, with its exit motion, before a
