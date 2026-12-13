@@ -340,6 +340,16 @@ impl PluginState {
    }
 }
 
+impl PluginInfo {
+   /// Whether it is a theme plugin: marked `// @type theme` (or `type: "theme"`
+   /// in its manifest), or registering theme packs as it runs. Theme plugins
+   /// are listed only under Themes > Manage theme plugins.
+   #[must_use]
+   pub fn is_theme(&self) -> bool {
+      self.header.theme || plugin_themes::is_theme_plugin(&self.name)
+   }
+}
+
 /// A plugin as the settings page shows it.
 #[derive(Clone, Debug)]
 pub struct PluginInfo {
@@ -366,6 +376,9 @@ pub struct Header {
    /// `// @min-sunbird <version>`, the oldest loader the plugin runs on,
    /// compared to [`update::VERSION`] as a string.
    pub min_sunbird: Option<String>,
+   /// `// @type theme` (or `type: "theme"` in a manifest): a theme plugin,
+   /// listed only under Themes > Manage theme plugins.
+   pub theme:       bool,
 }
 
 impl Header {
@@ -394,6 +407,7 @@ impl From<&str> for Header {
             },
             "enabled" => header.default_off = value == "false",
             "min-sunbird" => header.min_sunbird = Some(value.to_owned()),
+            "type" => header.theme = value.eq_ignore_ascii_case("theme"),
             _ => {},
          }
       }

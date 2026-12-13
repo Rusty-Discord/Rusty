@@ -147,6 +147,9 @@ struct Manifest {
    #[serde(default)]
    enabled:     Option<bool>,
    min_sunbird: Option<String>,
+   /// `theme` for a theme plugin.
+   #[serde(default, rename = "type")]
+   kind:        Option<String>,
 }
 
 impl Manifest {
@@ -669,6 +672,7 @@ impl Host {
          author:      manifest.author,
          default_off: manifest.enabled == Some(false),
          min_sunbird: manifest.min_sunbird,
+         theme:       manifest.kind.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("theme")),
       };
       let token = token();
       let plugin = Arc::new(Plugin {

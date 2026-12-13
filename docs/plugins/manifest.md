@@ -40,6 +40,7 @@ Rusty reads only these lines (up to the first line of code), so a plugin written
 | `warning` | `@warning` | no | Shown before the user installs it (on Browse and the site). |
 | `minSunbird` | `@min-sunbird` | no | The oldest Rusty loader it runs on, in the loader's dotted form (like `2026.12.08`). Older loaders refuse it, and updates needing a newer loader wait. |
 | `unlisted: true` | `@unlisted` | no | Rusty repository only: ships in dev builds, never on the site. |
+| `type: "theme"` | `@type theme` | no | A theme plugin: listed only under **Themes > Manage theme plugins**, never on Plugins or Browse. See [Themes](themes.md#marking-a-theme-plugin). |
 
 ## Permissions
 

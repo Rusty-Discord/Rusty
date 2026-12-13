@@ -108,6 +108,9 @@ struct Manifest {
    unlisted:    bool,
    #[serde(skip_serializing_if = "Option::is_none")]
    min_sunbird: Option<String>,
+   /// `theme` for a theme plugin, listed only under Themes.
+   #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+   kind:        Option<String>,
 }
 
 struct Plugin {
@@ -155,13 +158,14 @@ impl Parse for Plugin {
             "warning" => manifest.warning = Some(input.parse::<LitStr>()?.value()),
             "enabled" => manifest.enabled = Some(input.parse::<LitBool>()?.value),
             "unlisted" => manifest.unlisted = input.parse::<LitBool>()?.value,
+            "kind" => manifest.kind = Some(input.parse::<LitStr>()?.value()),
             "tags" => tags = Some(input.parse::<syn::Path>()?),
             "settings" => settings = Some(input.parse::<Ident>()?),
             _ => {
                return Err(syn::Error::new(
                   key.span(),
                   "expected tags, settings, grants, description, version, author, enabled, \
-                   platform, warning, unlisted or min_sunbird",
+                   platform, warning, unlisted, kind or min_sunbird",
                ));
             },
          }

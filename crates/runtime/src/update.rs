@@ -440,21 +440,12 @@ pub struct Listed {
 }
 
 impl Listed {
-   /// Whether it is a theme plugin: marked so by its index, or named and
-   /// described like one.
+   /// Whether it is a theme plugin, marked so by its index (`"type": "theme"`)
+   /// or, once installed, by its own code. Theme plugins are listed only under
+   /// Themes > Manage theme plugins, as Valenced's `claimPlugins` does.
    #[must_use]
    pub fn is_theme(&self) -> bool {
-      if self.theme || crate::plugin_themes::is_theme_plugin(&self.name) {
-         return true;
-      }
-      let name = self.name.to_ascii_lowercase();
-      let description = self.description.to_ascii_lowercase();
-      ["theme", "font", "icon-pack", "icons", "emoji-pack", "colors", "colour"]
-         .iter()
-         .any(|word| name.contains(word))
-         || ["theme", "font", "icon pack", "emoji pack", "color scheme", "colour scheme"]
-            .iter()
-            .any(|phrase| description.contains(phrase))
+      self.theme || crate::plugin_themes::is_theme_plugin(&self.name)
    }
 }
 

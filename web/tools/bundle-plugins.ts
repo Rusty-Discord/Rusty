@@ -29,11 +29,12 @@ interface Listed {
   warning?: string;
   platform?: Phoenix.Manifest['platform'];
   format?: 'wasm';
+  type?: 'theme';
 }
 // One line per plugin from crates/plugin-pack.
 interface Packed {
   name: string;
-  manifest: { description: string; warning?: string; unlisted?: boolean; platform?: Phoenix.Manifest['platform'] };
+  manifest: { description: string; warning?: string; unlisted?: boolean; platform?: Phoenix.Manifest['platform']; type?: 'theme' };
 }
 
 // web/discord.json's `loaders`, a Discord build that this Sunbird no longer runs on mapped to the last release
@@ -93,6 +94,7 @@ const banner = (manifest: Phoenix.Manifest): string => {
     manifest.warning && `// @warning ${manifest.warning}`,
     manifest.unlisted && '// @unlisted',
     manifest.minSunbird && `// @min-sunbird ${manifest.minSunbird}`,
+    manifest.type && `// @type ${manifest.type}`,
     permissions.length > 0 && `// @permissions ${permissions.join(' ')}`,
   ].filter((line): line is string => typeof line === 'string').join('\n');
 };
@@ -110,6 +112,7 @@ const bannerManifest = (source: string): Packed['manifest'] => {
     warning: fields.get('warning'),
     unlisted: fields.has('unlisted'),
     platform: fields.get('platform')?.split(',').map((target) => target.trim()) as Phoenix.Manifest['platform'],
+    ...(fields.get('type') === 'theme' ? { type: 'theme' as const } : {}),
   };
 };
 
@@ -160,6 +163,7 @@ for (const name of readdirSync(`${root}plugins`).sort()) {
     description: manifest.description,
     platform: manifest.platform,
     ...(manifest.warning ? { warning: manifest.warning } : {}),
+    ...(manifest.type === 'theme' ? { type: 'theme' as const } : {}),
   });
 }
 // web/external.json pins each other repo's release by tag and the sha256 of its external.json, so a plugin
@@ -218,6 +222,7 @@ for (const { name, url, sha256 } of externals) {
     description: manifest.description,
     platform: manifest.platform,
     ...(manifest.warning ? { warning: manifest.warning } : {}),
+    ...(manifest.type === 'theme' ? { type: 'theme' as const } : {}),
     ...(isWasm ? { format: 'wasm' as const } : {}),
   });
 }
@@ -242,6 +247,7 @@ if (crates.length > 0) {
       description: manifest.description,
       platform: manifest.platform,
       ...(manifest.warning ? { warning: manifest.warning } : {}),
+      ...(manifest.type === 'theme' ? { type: 'theme' as const } : {}),
       format: 'wasm',
     });
   }
