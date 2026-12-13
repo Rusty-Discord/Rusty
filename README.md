@@ -6,7 +6,7 @@
 
 A Discord client mod for Android and iOS, built on Discord's native Phoenix client.
 
-[Releases](https://github.com/dariussbezy/Rusty/releases/latest) · [Rusty Manager](https://github.com/dariussbezy/rusty-manager/releases/latest) · [Plugin docs](docs/plugins/README.md) · [Plugin API](crates/runtime/phoenix.d.ts) · [License](LICENSE)
+[Releases](https://github.com/Rusty-Discord/Rusty/releases/latest) · [Rusty Manager](https://github.com/Rusty-Discord/rusty-manager/releases/latest) · [Docs](https://rusty-discord.github.io/Rusty/) · [Plugin docs](docs/plugins/README.md) · [Plugin API](crates/runtime/phoenix.d.ts) · [License](LICENSE)
 
 </div>
 
@@ -16,8 +16,8 @@ Rusty is a fork of [Sunbird](https://github.com/sunbird-tools/sunbird). The load
 
 ## Install
 
-- **Android:** install [Rusty Manager](https://github.com/dariussbezy/rusty-manager/releases/latest). It patches Discord with Rusty, installs it, and updates it when a new Rusty is out. Rusty itself tells you when an update is ready and opens the manager.
-- **iOS:** the IPA is built from a decrypted Discord IPA prepared by Sunbird's patcher: [`scripts/assemble-ipa.py`](scripts/assemble-ipa.py) puts the `libphoenix.dylib` from the [latest release](https://github.com/dariussbezy/Rusty/releases/latest) and Rusty's icon into it. Sideload the result with AltStore, SideStore or Sideloadly. iOS apps can't update themselves, so install each new IPA over the old one; your login stays.
+- **Android:** install [Rusty Manager](https://github.com/Rusty-Discord/rusty-manager/releases/latest). It patches Discord with Rusty, installs it, and updates it when a new Rusty is out. Rusty itself tells you when an update is ready and opens the manager.
+- **iOS:** get the latest Rusty IPA from the IPA channel of the Rusty Discord server (it is built from a decrypted Discord IPA by [`scripts/assemble-ipa.py`](scripts/assemble-ipa.py), which puts the `libphoenix.dylib` from the [latest release](https://github.com/Rusty-Discord/Rusty/releases/latest) and Rusty's icon and name into it). Sideload it with AltStore, SideStore, Sideloadly or another signer. iOS apps can't update themselves, so install each new IPA over the old one; your login stays.
 
 Then open Discord and go to **Settings → Rusty**.
 
@@ -25,7 +25,7 @@ Plugins update inside the app on both platforms. If a plugin breaks Discord, **E
 
 ## Plugins
 
-Rusty installs plugins from repositories, the way Valenced does. The default repository is [plugins.dariussbezy.fun/rusty](https://plugins.dariussbezy.fun/rusty/index.json); add others from the gear on the **Plugins** page, under **Advanced**. From the plugin browser you can pick a plugin's older versions, see who made it, and read what it can reach. Before a plugin installs, Rusty scans it for token grabbing and other harmful code and asks before installing anything flagged.
+Rusty installs plugins from repositories, the way Valenced does. It starts with two repositories you can remove, [Rusty Community Plugins](https://github.com/Rusty-Discord/rusty-community-plugins) and Sunbird Plugins; add others from the gear on the **Plugins** page, under **Advanced**. From the plugin browser you can pick a plugin's older versions, see who made it, and read what it can reach. Before a plugin installs, Rusty scans it for token grabbing and other harmful code and asks before installing anything flagged.
 
 Plugins are either a TypeScript bundle run in a sandboxed QuickJS runtime with a typed `phoenix` API, or a WebAssembly component written in Rust. Theme plugins can add color themes and icon packs to the Themes page.
 
@@ -58,6 +58,6 @@ The desktop crates come from Sunbird and are not built or supported by Rusty.
 
 ## Help
 
-Report bugs in [GitHub Issues](https://github.com/dariussbezy/Rusty/issues). Include your platform, the Rusty version shown in Settings → Rusty, the plugin involved if there is one, and what you did before it happened. Remove tokens and private messages from any logs first.
+Report bugs in [GitHub Issues](https://github.com/Rusty-Discord/Rusty/issues). Include your platform, the Rusty version shown in Settings → Rusty, the plugin involved if there is one, and what you did before it happened. Remove tokens and private messages from any logs first.
 
 <sub>Licensed under [EUPL-1.2](LICENSE), like Sunbird, whose authors keep their copyright. Not affiliated with Discord.</sub>
