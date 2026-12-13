@@ -778,7 +778,7 @@ pub fn plugins_sections(plugins: &[PluginInfo], filters: &Filters, search: &str)
       .iter()
       .enumerate()
       // Theme plugins live under Manage theme plugins, as on Valenced.
-      .filter(|(_, plugin)| !phoenix_runtime::plugin_themes::is_theme_plugin(&plugin.name))
+      .filter(|(_, plugin)| !plugin.is_theme())
       .filter(|(_, plugin)| {
          let picked = &filters.plugins;
          let passes = picked.is_empty()
@@ -853,9 +853,66 @@ fn telemetry_card(filters: &Filters, search: &str) -> Option<Tree> {
          Some("Built into Rusty"),
          DESCRIPTION,
          vec![switch(on, Press::ToggleTelemetry)],
-         Press::ToggleTelemetry,
+         Press::Show(Overlay::TelemetryOptions),
       )
    })
+}
+
+/// The built-in telemetry blocker's options sheet, laid out like an installed
+/// plugin's: what it is, its switch, and what it blocks.
+fn telemetry_sheet() -> Tree {
+   let on = phoenix_runtime::telemetry::blocking();
+   let info_block = column(6.0, vec![
+      row(8.0, vec![
+         icon(ICON_SHIELD, 20.0, Color::Text.argb()),
+         grow(label("Block Telemetry", 20.0, 600, Color::Text.argb())),
+         switch(on, Press::ToggleTelemetry),
+      ]),
+      padded(
+         column(4.0, vec![
+            text_fill("Built into Rusty", 16.0, 500, Color::Muted.argb()),
+            text_fill(
+               "Drops Discord's analytics events and client metrics before they leave. Everything \
+                else Discord sends goes out as usual.",
+               16.0,
+               500,
+               Color::Text.argb(),
+            ),
+         ]),
+         [28.0, 0.0, 0.0, 0.0],
+      ),
+   ]);
+   sheet(vec![
+      padded(info_block, [0.0, 8.0, 0.0, 0.0]),
+      section("Blocks", vec![
+         table_row(Some(ICON_FLAG), "POST /science", Some("Batched usage events"), None, None),
+         table_row(
+            Some(ICON_FLAG),
+            "POST /metrics",
+            Some("Performance and error counters"),
+            None,
+            None,
+         ),
+         table_row(Some(ICON_FLAG), "POST /track", Some("Single usage events"), None, None),
+      ]),
+      section("Advanced", vec![
+         table_row(Some(ICON_ID), "ID", Some("block-telemetry"), None, None),
+         table_row(
+            Some(ICON_INFO),
+            "Status",
+            Some(if on { "Enabled" } else { "Disabled" }),
+            None,
+            None,
+         ),
+         table_row(
+            Some(ICON_GLOBE),
+            "Repository",
+            Some("Built into Rusty, updates with Rusty"),
+            None,
+            None,
+         ),
+      ]),
+   ])
 }
 
 fn spacer_block(height: f64) -> Tree {
@@ -947,7 +1004,7 @@ pub fn browse_sections(
       .filter(|(plugin, ..)| {
          kept.contains(&plugin.name) || !plugins.iter().any(|other| other.name == plugin.name)
       })
-      .filter(|(plugin, ..)| !themes_only || plugin.is_theme())
+      .filter(|(plugin, ..)| plugin.is_theme() == themes_only)
       .filter(|(plugin, listing, _)| {
          let hidden = matches!(listing, Listing::Repo(repo, _)
             if repos::list().get(*repo).is_some_and(|repo| filters.hidden_repos.contains(&repo.url)));
@@ -1607,12 +1664,21 @@ fn plugin_options_sheet(index: usize, plugin: &PluginInfo) -> Tree {
    ];
    top.extend(info_trailing);
    let mut info = Vec::new();
-   if let Some(byline) = &byline {
-      let mut line = text_fill(byline, 16.0, 500, Color::Muted.argb());
-      if plugin.header.author.is_some() {
-         line = pressable(line, "Authors", Press::Show(Overlay::Authors(AuthorsOf::Plugin(index))));
-      }
-      info.push(line);
+   match &plugin.header.author {
+      Some(author) => {
+         let names = author
+            .split(',')
+            .map(|one| Person::parse(one).name)
+            .filter(|one| !one.is_empty())
+            .collect::<Vec<_>>()
+            .join(", ");
+         info.push(author_line(
+            &names,
+            plugin.header.version.as_deref(),
+            Press::Show(Overlay::Authors(AuthorsOf::Plugin(index))),
+         ));
+      },
+      None => info.extend(byline.map(|byline| text_fill(&byline, 16.0, 500, Color::Muted.argb()))),
    }
    if let Some(description) = &plugin.header.description {
       info.push(text_fill(description, 16.0, 500, Color::Text.argb()));
@@ -1805,14 +1871,11 @@ fn install_alert(listing: Listing) -> Option<Tree> {
 fn listing_sheet(listing: Listing) -> Option<Tree> {
    let (plugin, repo) = self::listing(listing)?;
    let name = display_name(&plugin.name);
-   let mut info = vec![row(4.0, vec![
-      icon(ICON_GLOBE, 14.0, Color::Muted.argb()),
-      grow(label(&repo, 14.0, 500, Color::Muted.argb())),
-   ])];
+   let mut info = Vec::new();
    if !plugin.authors.is_empty() {
-      info.push(pressable(
-         text_fill(&format!("by {}", byline_names(&plugin.authors)), 14.0, 500, Color::Muted.argb()),
-         "Authors",
+      info.push(author_line(
+         &byline_names(&plugin.authors),
+         None,
          Press::Show(Overlay::Authors(AuthorsOf::Listing(listing))),
       ));
    }
@@ -2030,6 +2093,19 @@ fn ref_picker_sheet(index: usize, plugin: &PluginInfo) -> Tree {
    sheet(kids)
 }
 
+/// "by" and the authors' names in the link color, which open their sheet, then
+/// the version.
+fn author_line(names: &str, version: Option<&str>, press: Press) -> Tree {
+   let mut kids = vec![
+      label("by", 16.0, 500, Color::Muted.argb()),
+      pressable(label(names, 16.0, 600, Color::Accent.argb()), "Authors", press),
+   ];
+   if let Some(version) = version {
+      kids.push(label(&format!("\u{2022} {version}"), 16.0, 500, Color::Muted.argb()));
+   }
+   row(4.0, kids)
+}
+
 /// As many names as read well, like Valenced's author button: `You, Someone
 /// Else, 2 contributors`.
 fn byline_names(people: &[Person]) -> String {
@@ -2115,6 +2191,7 @@ pub fn overlay(overlay: Overlay, plugins: &[PluginInfo], filters: &Filters) -> O
       },
       Overlay::ListingDetails(listing) => listing_sheet(listing),
       Overlay::PickRef(index) => plugin(index).map(|info| ref_picker_sheet(index, info)),
+      Overlay::TelemetryOptions => Some(telemetry_sheet()),
       Overlay::ConfirmChannel(listing, at) => {
          let (item, _) = self::listing(listing)?;
          let (channel, version) = item.channels.get(usize::from(at))?;
@@ -2538,7 +2615,7 @@ pub fn theme_plugins_sections(plugins: &[PluginInfo]) -> Vec<Tree> {
    let cards = plugins
       .iter()
       .enumerate()
-      .filter(|(_, plugin)| phoenix_runtime::plugin_themes::is_theme_plugin(&plugin.name))
+      .filter(|(_, plugin)| plugin.is_theme())
       .map(|(index, plugin)| installed_card(index, plugin))
       .collect::<Vec<_>>();
    let list = if cards.is_empty() {

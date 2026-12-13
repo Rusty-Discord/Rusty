@@ -580,6 +580,7 @@ fn confirm(overlay: Overlay) {
          installed(result, &format!("{} {version} ({channel})", layout::display_name(&item.name)));
       },
       Overlay::PickRef(_)
+      | Overlay::TelemetryOptions
       | Overlay::PluginOptions(_)
       | Overlay::ListingDetails(_)
       | Overlay::Filters(_)
