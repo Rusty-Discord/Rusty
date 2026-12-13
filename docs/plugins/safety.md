@@ -7,6 +7,10 @@
 - Secrets in logs: settings of `type: "secret"` are scrubbed from every console line.
 - Downloads: a repository's `sha256` must match what it serves, or the install fails.
 
+## Block Telemetry
+
+Rusty drops Discord's own analytics and client metrics uploads (`/science`, `/metrics`, `/track`) before they leave, and nothing else. It is on by default and shows as **Block Telemetry** at the top of the Plugins page, where the user can turn it off. A plugin doesn't need to do this itself; one that does, with `phoenix.discord.onRequest`, should say so and not duplicate the built-in switch.
+
 ## The plugin scanner
 
 Every install, from Browse, a link, a file or an update, goes through Rusty's plugin scanner first (`crates/runtime/src/scan.rs`). It reads the plugin's text and runs nothing.

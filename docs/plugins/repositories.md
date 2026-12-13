@@ -46,15 +46,33 @@ A JSON array, one entry per plugin:
 | `author`, `contributors` | See [Authors](#authors). |
 | `version` | Shown on Browse. |
 
-### Newer Rusty builds
+### Named indexes, channels, versions and theme plugins
 
-Rusty builds after the plugin-repos change (branch `claude/plugin-repos-8b0556`, not on `main` yet) also read:
+An index can also be an object that names the repository:
 
-- an index object, `{ "name": "My Repository", "description": "...", "plugins": [ ...entries ] }`, whose `name` is what Rusty calls the repository;
-- per entry, Valenced-style `channels` (`{ "latest": "1.1.0", "beta": "1.2.0-beta.1" }`) pointing at `versions` (`{ "1.1.0": { "url": "...", "sha256": "..." } }`), so users can pick a channel or hold a version;
-- per entry, `"type": "theme"` (or a `theme` tag) for theme plugins, which Browse lists with themes.
+```json
+{
+  "name": "My Repository",
+  "description": "Plugins by me",
+  "plugins": [ { "name": "hello-world", "version": "1.1.0", "url": "hello-world.js", "sha256": "..." } ],
+  "themes": { "colors": [], "iconPacks": [], "emojiPacks": [] }
+}
+```
 
-Older builds read only the array, so keep serving an array until everyone has updated. Those builds also add the community repository by default.
+- `name` is what Rusty shows for the repository (Repositories list, Browse, filters, the plugin sheet). Without one, Rusty shows `owner/repo` for GitHub links, else the host and path.
+- `themes` (optional) adds color themes, icon packs and emoji packs from the repository, in the [theme source format](themes.md#theme-sources). An array index has none.
+
+Each entry may also carry, in both the array and the object form:
+
+| Field | Meaning |
+| --- | --- |
+| `versions` | `{ "1.1.0": { "url": "...", "sha256": "..." }, "1.2.0-beta.1": { ... } }`: every version the repository serves. The entry's own `url` and `version` count as one more. |
+| `channels` | `{ "latest": "1.1.0", "beta": "1.2.0-beta.1" }`: names pointing at keys of `versions`. Installs and updates follow `latest` unless the user picks another. A channel pointing at a missing version is ignored. |
+| `type` | `"theme"` marks a theme plugin (so do `tags` containing `theme`, `colors`, `fonts`, `icons` or `emojis`). **Themes > Manage theme plugins > +** lists only those. |
+
+On a plugin installed from a repository, the plugin sheet's **Channel or version** row lets the user **Follow a channel** (updates install as the channel moves) or **Stay on a version** (held there, no updates until they pick a channel again).
+
+Every install also starts with the community repository, `https://raw.githubusercontent.com/Rusty-Discord/rusty-community-plugins/main/index.json`. It is added once; a user who removes it keeps it removed.
 
 ## Valenced's format
 

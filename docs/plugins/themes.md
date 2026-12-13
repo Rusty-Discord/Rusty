@@ -90,6 +90,32 @@ phoenix.themePacks.register({
 
 Rusty draws each emoji in messages, reactions and names as the pack's picture, inline like a custom emoji. A picture that doesn't exist draws nothing, so name every file the way `naming` says.
 
+## Theme sources
+
+Colors, icon packs and emoji packs don't need a plugin. A theme source is an `https://` JSON file with the same objects `register` takes:
+
+```json
+{
+  "name": "Ocean",
+  "colors": [
+    { "id": "ocean", "name": "Ocean", "description": "Blue surfaces",
+      "hue": 200, "saturation": 0.4, "darken": 0.9, "accent": 4283983346 }
+  ],
+  "iconPacks": [
+    { "id": "round", "name": "Round", "icons": { "ic_mana_home": "https://example.com/home.png" } }
+  ],
+  "emojiPacks": [
+    { "id": "tw", "name": "Twemoji 15", "url": "https://cdn.example.com/72x72/{}.png", "naming": "twemoji" }
+  ]
+}
+```
+
+- Users add one under **Themes**, **Theme source URL** > **Add theme source**, and remove it from **Theme sources**. Saved sources load again at every start.
+- `name` is optional (the link is shown instead). Unknown keys are refused, and so is a file over 1 MiB. The ranges and limits are the ones in [Fields](#fields); JSON has no hex literals, so write `accent` as a decimal number (`0xff5b8def` is `4284190191`).
+- A plugin repository can carry the same object as `themes` in its index (see [Repositories](repositories.md#named-indexes-channels-versions-and-theme-plugins)).
+
+Everything from plugins, sources and repositories shows on **Themes > Colors / Icons / Emojis** under the built-in choices.
+
 ## Fonts
 
 Phones have no font packs from plugins. **Themes > Fonts** offers Discord's gg sans, the phone's own font, or a `.ttf`/`.otf` file the user imports; fonts apply after Discord restarts. A plugin can drive the same choice on mobile:

@@ -1,6 +1,6 @@
 # Porting from Valenced
 
-This page is for a person or an AI assistant porting a Valenced plugin to Rusty. Follow it in order. For a smaller AI model, hand it [Step by step for AI models](ai-step-by-step.md) as well: it has the exact files to write.
+This page is for a person or an AI assistant porting a Valenced plugin to Rusty. Follow it in order. Every `@valenced/*` module, Design component, Flux event and store, with before/after code and full worked ports, is in [Valenced migration reference](valenced-migration.md). For a smaller AI model, hand it [Step by step for AI models](ai-step-by-step.md) as well: it has the exact files to write.
 
 ## Why a port is needed
 
@@ -40,14 +40,14 @@ Write the list down. It's the port's acceptance checklist.
 | Text or an accessory under messages | `phoenix.ui.addMessageAccessory`. |
 | Text after names in the member list | `phoenix.ui.addMemberDecoration`. |
 | Slash command registration | `phoenix.commands.register`. |
-| `setTimeout` / `setInterval` | `await phoenix.sleep(ms)` in a loop that stops in `onUnload`. |
+| `setTimeout` / `setInterval` | The same globals: each plugin's timers are cleared when it stops, so no cleanup is needed. `await phoenix.sleep(ms)` also works, on every Rusty version. |
 | Native Kotlin code | `phoenix.native` (Android and Desktop only, the user must accept it) or, better, no native code. |
 | `@valenced/hidden`, raw module finders | No equivalent. Find the behavior in the gateway, messages, ui or discord API instead. |
 | A screen built with React components and hooks | `phoenix.ui.render(title, Component)` with JSX (`jsxFactory: "phoenix.ui.h"`) and `phoenix.ui.components` (Valenced's Design names). See [Pages](pages.md#react-style-pages). |
 | Long-press message action sheet rows | `phoenix.ui.addMessageAction`. |
 | Patching profile components to add a section | `phoenix.ui.addProfileSection` or `addProfileTab`. |
 | Badges or icons after a name in chat | `phoenix.ui.addMessageHeaderDecoration` (icons as PNG/WebP `uri` on phones). |
-| Hiding a chat or header button | `phoenix.ui.hide(accessibilityId)`; find the id with `phoenix.ui.find` in the debug shell, or in `docs/phoenix-356207.md`. |
+| Hiding a chat or header button | `phoenix.ui.hide(accessibilityId)`. Find the id in `accessibilityIds` of `docs/phoenix-356207.json`, or open the screen and run `phoenix.ui.find({ prefix: "" }).map((id) => phoenix.ui.node(id)?.accessibilityId).filter(Boolean)` in **Settings > Rusty > Console**. |
 | In-app notification banner | `phoenix.ui.notify`. |
 | Clipboard (`Clipboard.setString`) | `phoenix.ui.copy`. |
 | Theme plugin: `api.themes` colors, icon packs, emoji packs | `phoenix.themePacks.register` (see [Themes](themes.md)). Font packs have no plugin API on phones: the user imports a font under Themes > Fonts. |

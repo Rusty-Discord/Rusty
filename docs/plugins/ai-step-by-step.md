@@ -8,7 +8,7 @@ Facts to remember the whole time:
 2. The only API is the global object `phoenix`. Its types are in `types/phoenix.d.ts` (in the Rusty repository: `crates/runtime/phoenix.d.ts`).
 3. A plugin is two files: `plugins/<name>/manifest.ts` and `plugins/<name>/src/index.ts`.
 4. Code in `src/index.ts` runs once, top to bottom, when the plugin starts. Cleanup goes in `phoenix.onUnload(() => { ... })`.
-5. To wait, use `await phoenix.sleep(ms)`. Do not use `setTimeout`: older Rusty versions don't have it.
+5. To wait, use `await phoenix.sleep(ms)`. `setTimeout` and `setInterval` also work (each plugin's are cleared when it stops), but `sleep` works on every Rusty version.
 6. Never read, log, store or send a token, a password or an `authorization` header. Never send a message or request the user did not ask for.
 
 ## Step 1: write down what the plugin must do
@@ -288,7 +288,7 @@ Write a report with:
 | Wrong | Right |
 | --- | --- |
 | `import React from "react"` | No imports from packages. Use `phoenix.ui.openPage` or `phoenix.ui.render`. |
-| `setTimeout(fn, 1000)` | `await phoenix.sleep(1000); fn();` |
+| `new URLSearchParams(...)`, `atob`, `TextEncoder`, `crypto.getRandomValues` | Not in QuickJS: split strings yourself, and use `Math.random()` for non-secret randomness. |
 | `fetch(url)` | `phoenix.fetch(url)` with `"http"` |
 | `const greeting = settings.greeting;` at the top, used later | Read `settings.greeting` inside the function that needs it. |
 | `phoenix.gateway.MESSAGE_CREATE` or `"MESSAGE_CREATE"` | `phoenix.gateway.messageCreate` |
