@@ -429,6 +429,33 @@ pub struct Listed {
    /// older one.
    #[serde(skip)]
    pub versions:    Vec<(String, crate::repos::Download)>,
+   /// Channels (`latest`, `beta`, ...) and the version each points to,
+   /// `latest` first.
+   #[serde(skip)]
+   pub channels:    Vec<(String, String)>,
+   /// Whether it adds themes (colors, fonts, icons or emojis), as its index
+   /// marks it, for Manage theme plugins.
+   #[serde(default)]
+   pub theme:       bool,
+}
+
+impl Listed {
+   /// Whether it is a theme plugin: marked so by its index, or named and
+   /// described like one.
+   #[must_use]
+   pub fn is_theme(&self) -> bool {
+      if self.theme || crate::plugin_themes::is_theme_plugin(&self.name) {
+         return true;
+      }
+      let name = self.name.to_ascii_lowercase();
+      let description = self.description.to_ascii_lowercase();
+      ["theme", "font", "icon-pack", "icons", "emoji-pack", "colors", "colour"]
+         .iter()
+         .any(|word| name.contains(word))
+         || ["theme", "font", "icon pack", "emoji pack", "color scheme", "colour scheme"]
+            .iter()
+            .any(|phrase| description.contains(phrase))
+   }
 }
 
 /// How the site ships a plugin.
@@ -627,8 +654,8 @@ pub fn install_listed(name: &str) -> Result<crate::installer::Installed, crate::
 /// Installs `item` from the catalog that lists it: the site's, or the
 /// repository [`Listed::repo`] names.
 pub fn install_item(item: &Listed) -> Result<crate::installer::Installed, crate::Error> {
-   match (&item.repo, &item.download) {
-      (Some(repo), Some(download)) => crate::repos::install(repo, &item.name, download),
+   match (&item.repo, crate::repos::followed(item)) {
+      (Some(repo), Some((_, download))) => crate::repos::install(repo, &item.name, &download),
       _ => install_listed(&item.name),
    }
 }
@@ -647,10 +674,29 @@ pub fn install_version(
    };
    let installed = crate::repos::install(repo, &item.name, download)?;
    let current = item.version.as_deref() == Some(version);
-   if let Err(err) = crate::repos::set_held(&installed.name, !current) {
+   let pick = (!current).then(|| crate::repos::PluginRef::Version(version.to_owned()));
+   if let Err(err) = crate::repos::set_plugin_ref(&installed.name, pick) {
       log::warn!("{}: {err}", installed.name);
    }
    Ok(installed)
+}
+
+/// Has `item` follow `channel` and installs the version it points to, as
+/// Valenced's channel picker does. Later updates follow the channel.
+pub fn follow_channel(
+   item: &Listed,
+   channel: &str,
+) -> Result<crate::installer::Installed, crate::Error> {
+   let Some(repo) = &item.repo else {
+      return install_item(item);
+   };
+   let pick = crate::repos::PluginRef::Channel(channel.to_owned());
+   if let Err(err) = crate::repos::set_plugin_ref(&item.name, Some(pick)) {
+      log::warn!("{}: {err}", item.name);
+   }
+   let (_, download) = crate::repos::followed(item)
+      .ok_or_else(|| crate::Error::PluginSetup(format!("{} serves no {channel}", item.name)))?;
+   crate::repos::install(repo, &item.name, &download)
 }
 
 /// Whether a plugin that needs loader `min_sunbird` is held back on this one.

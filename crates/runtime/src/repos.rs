@@ -8,6 +8,11 @@
 //! `sha256` the download must match. `owner/repo` stands for that GitHub
 //! repo's latest release `external.json`.
 //!
+//! An index may also be an object, `{ "name", "description", "plugins": [...] }`,
+//! whose `name` is what Rusty calls the repository (Valenced's indexes carry
+//! one too). Entries may list `channels` (`latest`, `beta`, ...) pointing at
+//! `versions`, as Valenced's do, and a `type` of `theme` for theme plugins.
+//!
 //! `repos.json` in Sunbird's home lists the repositories, and
 //! `plugin-sources.json` the repository each installed plugin came from, so
 //! its updates come from there and never from the official site.
@@ -46,6 +51,22 @@ const LIST_FILE: &str = "repos.json";
 /// Sunbird's own plugin catalog, which every install starts with as a
 /// repository the user may remove.
 pub const SUNBIRD_PLUGINS: &str = "https://assets.sunbird.tools/plugins/index.json";
+/// Rusty's community repository (`dariussbezy/rusty-community-plugins`),
+/// which every install starts with as a repository the user may remove.
+pub const COMMUNITY_PLUGINS: &str =
+   "https://raw.githubusercontent.com/dariussbezy/rusty-community-plugins/main/index.json";
+/// The repositories an install starts with, and their names until their
+/// indexes load.
+pub const DEFAULTS: [(&str, &str); 2] = [
+   (COMMUNITY_PLUGINS, "Rusty Community Plugins"),
+   (SUNBIRD_PLUGINS, "Sunbird Plugins"),
+];
+/// The defaults already added once, so one the user removed stays removed.
+const OFFERED_FILE: &str = "repos-offered.json";
+/// Each repository's name, as its index last gave it.
+const NAMES_FILE: &str = "repo-names.json";
+/// The channel or version the user picked for each plugin.
+const REFS_FILE: &str = "plugin-refs.json";
 const SOURCES_FILE: &str = "plugin-sources.json";
 /// Plugins the user keeps at their installed version.
 const HELD_FILE: &str = "held-plugins.json";
@@ -100,12 +121,24 @@ pub struct Repo {
 }
 
 impl Repo {
-   /// `owner/repo` for a GitHub release index, else the URL.
+   /// The name its index gives, else [`label`]'s fallback.
    #[must_use]
    pub fn label(&self) -> String {
       label(&self.url)
    }
 }
+
+/// What a plugin follows: a channel's version as the channel moves, or one
+/// version, held there. Valenced's plugin ref.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PluginRef {
+   Channel(String),
+   Version(String),
+}
+
+/// The channel installs and updates follow unless the user picks another.
+pub const LATEST: &str = "latest";
 
 /// A plugin's author or contributor, in Valenced's contributor format:
 /// `Name <DISCORD_ID> (https://link "Label")`, every part after the name
@@ -250,7 +283,23 @@ fn version_order(a: &str, b: &str) -> std::cmp::Ordering {
 #[derive(serde::Deserialize)]
 struct ValencedIndex {
    format:  u32,
+   #[serde(default)]
+   name:    Option<String>,
    plugins: BTreeMap<String, ValencedPlugin>,
+}
+
+/// An index that names itself: `{ "name", "plugins": [entries] }`.
+#[derive(serde::Deserialize)]
+struct NamedIndex {
+   #[serde(default)]
+   name:    Option<String>,
+   plugins: Vec<Entry>,
+}
+
+/// A repository's index: its name, when it gives one, and its plugins.
+pub struct Index {
+   pub name:   Option<String>,
+   pub listed: Vec<Listed>,
 }
 
 #[derive(serde::Deserialize)]
@@ -267,6 +316,10 @@ struct ValencedPlugin {
    channels:     BTreeMap<String, String>,
    #[serde(default)]
    versions:     BTreeMap<String, ValencedVersion>,
+   #[serde(default, rename = "type")]
+   kind:         Option<String>,
+   #[serde(default)]
+   tags:         Vec<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -285,40 +338,93 @@ impl ValencedPlugin {
       if !plugin_name(&name) {
          return Err(format!("{id}: {display:?} gives no plugin name"));
       }
-      let mut versions = Vec::new();
-      for (version, entry) in self.versions {
-         let url = crate::fetch::resolve(index, entry.url.trim());
-         if !url.starts_with("https://") {
-            log::info!("plugin repo {index}: {id}@{version}: {url} is not an https:// link");
-            continue;
-         }
-         match checked_sha256(id, entry.sha256) {
-            Ok(sha256) => versions.push((version, Download { url, sha256 })),
-            Err(err) => log::info!("plugin repo {index}: {err}"),
-         }
-      }
-      versions.sort_by(|(a, _), (b, _)| version_order(b, a));
-      let current = self
-         .channels
-         .get("latest")
-         .and_then(|latest| versions.iter().find(|(version, _)| version == latest))
-         .or_else(|| versions.iter().find(|(version, _)| !version.contains('-')))
-         .or_else(|| versions.first())
-         .cloned()
+      let versions = checked_versions(index, id, self.versions);
+      let channels = checked_channels(index, id, self.channels, &versions);
+      let (version, download) = current(&channels, &versions)
          .ok_or_else(|| format!("{id} lists no version Rusty can download"))?;
+      let format = if names_wasm(&download.url) { Format::Wasm } else { Format::Js };
+      let theme = theme_tagged(self.kind.as_deref(), &self.tags);
       Ok(Listed {
          name,
          description: self.description,
          warning: None,
          platform: crate::PluginPlatform::default(),
-         format: Format::Js,
+         format,
          repo: Some(index.to_owned()),
-         download: Some(current.1),
+         download: Some(download),
          authors: people(self.author.as_deref(), &self.contributors),
-         version: Some(current.0),
+         version: Some(version),
          versions,
+         channels,
+         theme,
       })
    }
+}
+
+/// The versions an index lists that Rusty can download, newest first.
+fn checked_versions(
+   index: &str,
+   id: &str,
+   listed: BTreeMap<String, ValencedVersion>,
+) -> Vec<(String, Download)> {
+   let mut versions = Vec::new();
+   for (version, entry) in listed {
+      let url = crate::fetch::resolve(index, entry.url.trim());
+      if !url.starts_with("https://") {
+         log::info!("plugin repo {index}: {id}@{version}: {url} is not an https:// link");
+         continue;
+      }
+      match checked_sha256(id, entry.sha256) {
+         Ok(sha256) => versions.push((version, Download { url, sha256 })),
+         Err(err) => log::info!("plugin repo {index}: {err}"),
+      }
+   }
+   versions.sort_by(|(a, _), (b, _)| version_order(b, a));
+   versions
+}
+
+/// The channels that point at a version in `versions`, `latest` first.
+fn checked_channels(
+   index: &str,
+   id: &str,
+   listed: BTreeMap<String, String>,
+   versions: &[(String, Download)],
+) -> Vec<(String, String)> {
+   let mut channels = listed
+      .into_iter()
+      .filter(|(channel, version)| {
+         let found = versions.iter().any(|(listed, _)| listed == version);
+         if !found {
+            log::info!("plugin repo {index}: {id}/{channel} points to missing version {version}");
+         }
+         found && !channel.trim().is_empty()
+      })
+      .collect::<Vec<_>>();
+   channels.sort_by_key(|(channel, _)| channel != LATEST);
+   channels
+}
+
+/// The version installs and updates take by default: the one `latest`
+/// points to, else the newest release, else the newest of any.
+fn current(
+   channels: &[(String, String)],
+   versions: &[(String, Download)],
+) -> Option<(String, Download)> {
+   channels
+      .iter()
+      .find(|(channel, _)| channel == LATEST)
+      .and_then(|(_, latest)| versions.iter().find(|(version, _)| version == latest))
+      .or_else(|| versions.iter().find(|(version, _)| !version.contains('-')))
+      .or_else(|| versions.first())
+      .cloned()
+}
+
+/// Whether an index's `type` or `tags` mark a theme plugin.
+fn theme_tagged(kind: Option<&str>, tags: &[String]) -> bool {
+   const THEMES: [&str; 6] = ["theme", "themes", "colors", "fonts", "icons", "emojis"];
+   kind.into_iter()
+      .chain(tags.iter().map(String::as_str))
+      .any(|tag| THEMES.contains(&tag.trim().to_ascii_lowercase().as_str()))
 }
 
 /// One plugin as an index lists it.
@@ -343,6 +449,16 @@ struct Entry {
    contributors: Vec<String>,
    #[serde(default)]
    version:      Option<String>,
+   /// Valenced's channels and versions, for an index that serves more than
+   /// one version of the plugin.
+   #[serde(default)]
+   channels:     BTreeMap<String, String>,
+   #[serde(default)]
+   versions:     BTreeMap<String, ValencedVersion>,
+   #[serde(default, rename = "type")]
+   kind:         Option<String>,
+   #[serde(default)]
+   tags:         Vec<String>,
 }
 
 impl Entry {
@@ -367,12 +483,24 @@ impl Entry {
          return Err(format!("{}: {url} is not an https:// link", self.name));
       }
       let sha256 = checked_sha256(&self.name, self.sha256)?;
-      let download = Download { url, sha256 };
-      let versions = self
-         .version
-         .iter()
-         .map(|version| (version.clone(), download.clone()))
-         .collect();
+      let mut download = Download { url, sha256 };
+      let mut version = self.version;
+      let mut versions = checked_versions(index, &self.name, self.versions);
+      if let Some(listed) = &version
+         && !versions.iter().any(|(other, _)| other == listed)
+      {
+         versions.push((listed.clone(), download.clone()));
+         versions.sort_by(|(a, _), (b, _)| version_order(b, a));
+      }
+      let channels = checked_channels(index, &self.name, self.channels, &versions);
+      // Channels decide the default download when the entry lists them.
+      if channels.iter().any(|(channel, _)| channel == LATEST)
+         && let Some((latest, at)) = current(&channels, &versions)
+      {
+         version = Some(latest);
+         download = at;
+      }
+      let theme = theme_tagged(self.kind.as_deref(), &self.tags);
       Ok(Listed {
          authors: people(self.author.as_deref(), &self.contributors),
          name: self.name,
@@ -382,8 +510,10 @@ impl Entry {
          format,
          repo: Some(index.to_owned()),
          download: Some(download),
-         version: self.version,
+         version,
          versions,
+         channels,
+         theme,
       })
    }
 }
@@ -455,39 +585,96 @@ pub fn index_url(input: &str) -> Result<String, RepoError> {
    }
 }
 
-/// `owner/repo` for a GitHub release index, else `url`.
+/// Repository `url`'s name: what its index last called it, a default's own
+/// name, else [`fallback_label`].
 #[must_use]
 pub fn label(url: &str) -> String {
-   if url == SUNBIRD_PLUGINS {
-      return "Sunbird Plugins".to_owned();
+   if let Some(name) = names().get(url) {
+      return name.clone();
    }
-   url.strip_prefix("https://github.com/")
+   if let Some((_, name)) = DEFAULTS.iter().find(|(default, _)| *default == url) {
+      return (*name).to_owned();
+   }
+   fallback_label(url)
+}
+
+/// A short name for an index that gives none: `owner/repo` for a GitHub
+/// release or raw file, else the host and path without the index's file
+/// name (`plugins.example.com/rusty`).
+#[must_use]
+pub fn fallback_label(url: &str) -> String {
+   if let Some(repo) = url
+      .strip_prefix("https://github.com/")
       .and_then(|rest| rest.strip_suffix("/releases/latest/download/external.json"))
       .filter(|repo| repo.split('/').count() == 2)
+   {
+      return repo.to_owned();
+   }
+   if let Some(rest) = url.strip_prefix("https://raw.githubusercontent.com/") {
+      let parts = rest.split('/').collect::<Vec<_>>();
+      if let [owner, repo, ..] = parts.as_slice() {
+         return format!("{owner}/{repo}");
+      }
+   }
+   let bare = url
+      .strip_prefix("https://")
       .unwrap_or(url)
-      .to_owned()
+      .split(['?', '#'])
+      .next()
+      .unwrap_or_default()
+      .trim_end_matches('/');
+   let bare = match bare.rsplit_once('/') {
+      Some((rest, file)) if file.to_ascii_lowercase().ends_with(".json") => rest,
+      _ => bare,
+   };
+   let bare = bare.strip_prefix("www.").unwrap_or(bare);
+   if bare.is_empty() { url.to_owned() } else { bare.to_owned() }
+}
+
+/// A repository name fit for a row: trimmed, one line, at most 64 chars.
+fn clean_name(name: Option<String>) -> Option<String> {
+   let name = name?
+      .split_whitespace()
+      .collect::<Vec<_>>()
+      .join(" ");
+   (!name.is_empty()).then(|| name.chars().take(64).collect())
 }
 
 /// The plugins index `index` lists. An entry that names no safe plugin or
 /// download is left out, and the rest still load.
-pub fn parse_index(index: &str, body: &[u8]) -> Result<Vec<Listed>, String> {
+pub fn parse_index(index: &str, body: &[u8]) -> Result<Index, String> {
    if body.len() > INDEX_LIMIT {
       return Err(format!("the index is over {} KiB", INDEX_LIMIT >> 10));
    }
-   let resolved = match serde_json::from_slice::<Vec<Entry>>(body) {
-      Ok(entries) => entries.into_iter().map(|entry| entry.resolve(index)).collect::<Vec<_>>(),
+   let (name, resolved) = match serde_json::from_slice::<Vec<Entry>>(body) {
+      Ok(entries) => {
+         (None, entries.into_iter().map(|entry| entry.resolve(index)).collect::<Vec<_>>())
+      },
       Err(err) => {
-         // Valenced's format: one object with the plugins by ID.
-         let valenced = serde_json::from_slice::<ValencedIndex>(body)
-            .map_err(|_| format!("not a plugin index: {err}"))?;
-         if valenced.format != 1 {
-            return Err(format!("index format {} is newer than Rusty reads", valenced.format));
+         if let Ok(named) = serde_json::from_slice::<NamedIndex>(body) {
+            let resolved = named
+               .plugins
+               .into_iter()
+               .map(|entry| entry.resolve(index))
+               .collect::<Vec<_>>();
+            (named.name, resolved)
+         } else {
+            // Valenced's format: one object with the plugins by ID.
+            let valenced = serde_json::from_slice::<ValencedIndex>(body)
+               .map_err(|_| format!("not a plugin index: {err}"))?;
+            if valenced.format != 1 {
+               return Err(format!(
+                  "index format {} is newer than Rusty reads",
+                  valenced.format
+               ));
+            }
+            let resolved = valenced
+               .plugins
+               .into_iter()
+               .map(|(id, plugin)| plugin.resolve(&id, index))
+               .collect::<Vec<_>>();
+            (valenced.name, resolved)
          }
-         valenced
-            .plugins
-            .into_iter()
-            .map(|(id, plugin)| plugin.resolve(&id, index))
-            .collect()
       },
    };
    let mut listed = Vec::<Listed>::new();
@@ -500,12 +687,18 @@ pub fn parse_index(index: &str, body: &[u8]) -> Result<Vec<Listed>, String> {
          Err(err) => log::info!("plugin repo {index}: {err}"),
       }
    }
-   Ok(listed)
+   Ok(Index {
+      name: clean_name(name),
+      listed,
+   })
 }
 
+/// Downloads and reads repository `url`'s index, remembering its name.
 fn fetch_index(url: &str) -> Result<Vec<Listed>, String> {
    let body = crate::fetch::get(url).map_err(|err| err.to_string())?;
-   parse_index(url, &body)
+   let index = parse_index(url, &body)?;
+   remember_name(url, index.name);
+   Ok(index.listed)
 }
 
 fn home_file(name: &str) -> Option<PathBuf> {
@@ -571,7 +764,68 @@ pub fn held(name: &str) -> bool {
 
 /// Keeps plugin `name` at its installed version, or lets it update again.
 pub fn set_held(name: &str, held: bool) -> Result<(), RepoError> {
+   // Letting it update again leaves the version it stayed on.
+   if !held
+      && matches!(plugin_ref(name), Some(PluginRef::Version(_)))
+      && let Some(path) = home_file(REFS_FILE)
+   {
+      let mut refs = read_json::<BTreeMap<String, PluginRef>>(&path);
+      refs.remove(name);
+      write_json(&path, &refs)?;
+   }
    set_name(HELD_FILE, name, held)
+}
+
+/// What plugin `name` follows, `None` for the `latest` channel.
+#[must_use]
+pub fn plugin_ref(name: &str) -> Option<PluginRef> {
+   home_file(REFS_FILE)
+      .map(|path| read_json::<BTreeMap<String, PluginRef>>(&path))
+      .and_then(|mut refs| refs.remove(name))
+}
+
+/// Has plugin `name` follow `pick`, or `latest` with `None`. A version holds
+/// the plugin there, a channel lets it update along the channel.
+pub fn set_plugin_ref(name: &str, pick: Option<PluginRef>) -> Result<(), RepoError> {
+   let path = home_file(REFS_FILE).ok_or(RepoError::NotStarted)?;
+   let mut refs = read_json::<BTreeMap<String, PluginRef>>(&path);
+   let held = matches!(pick, Some(PluginRef::Version(_)));
+   match pick {
+      Some(PluginRef::Channel(channel)) if channel == LATEST => refs.remove(name),
+      Some(pick) => refs.insert(name.to_owned(), pick),
+      None => refs.remove(name),
+   };
+   write_json(&path, &refs)?;
+   set_held(name, held)
+}
+
+/// Where `item` serves what plugin `name` follows: its channel's version, or
+/// the default download when the channel is gone or none was picked.
+#[must_use]
+pub fn followed(item: &Listed) -> Option<(Option<String>, Download)> {
+   let channel = match plugin_ref(&item.name) {
+      Some(PluginRef::Channel(channel)) => Some(channel),
+      Some(PluginRef::Version(_)) | None => None,
+   };
+   channel
+      .and_then(|channel| item.channels.iter().find(|(other, _)| *other == channel))
+      .and_then(|(_, version)| item.versions.iter().find(|(other, _)| other == version))
+      .map(|(version, download)| (Some(version.clone()), download.clone()))
+      .or_else(|| item.download.clone().map(|download| (item.version.clone(), download)))
+}
+
+/// The version of plugin `name` that runs, as repository `repo`'s listing
+/// knows it by its SHA-256.
+#[must_use]
+pub fn installed_version(name: &str) -> Option<String> {
+   let running = crate::code_sha256(name)?;
+   let repo = sources().get(name).cloned()?;
+   let item = find(&repo, name)?;
+   item
+      .versions
+      .iter()
+      .find(|(_, download)| download.sha256.as_deref() == Some(running.as_str()))
+      .map(|(version, _)| version.clone())
 }
 
 /// Whether repository `url` is on: listed, and updating its plugins.
@@ -586,15 +840,61 @@ pub fn set_enabled(url: &str, on: bool) -> Result<(), RepoError> {
 }
 
 /// The repositories `path` lists, without any that are not https. A list
-/// never saved starts with [`SUNBIRD_PLUGINS`].
+/// never saved starts with [`DEFAULTS`].
 fn read_list(path: &Path) -> Vec<String> {
    if !path.exists() {
-      return vec![SUNBIRD_PLUGINS.to_owned()];
+      return DEFAULTS.iter().map(|(url, _)| (*url).to_owned()).collect();
    }
    let mut urls = read_json::<Vec<String>>(path);
    urls.retain(|url| url.starts_with("https://"));
    urls.dedup();
    urls
+}
+
+/// Adds each default `list` has never had to it, first, once: an install
+/// that predates a default gets it, and one the user removed stays removed.
+/// Returns whether `list` changed.
+fn offer_defaults(list: &mut Vec<String>, offered: &mut Vec<String>) -> bool {
+   let mut changed = false;
+   for (at, (url, _)) in DEFAULTS.iter().enumerate() {
+      if offered.iter().any(|other| other == url) {
+         continue;
+      }
+      offered.push((*url).to_owned());
+      if !list.iter().any(|other| other == url) {
+         list.insert(at.min(list.len()), (*url).to_owned());
+         changed = true;
+      }
+   }
+   changed
+}
+
+/// Repository names by index URL, read from [`NAMES_FILE`] once.
+static NAMES: Mutex<Option<BTreeMap<String, String>>> = Mutex::new(None);
+
+fn names() -> BTreeMap<String, String> {
+   let mut guard = NAMES.lock().unwrap_or_else(PoisonError::into_inner);
+   if guard.is_none() {
+      *guard = home_file(NAMES_FILE).map(|path| read_json(&path));
+   }
+   guard.clone().unwrap_or_default()
+}
+
+/// Keeps the name repository `url`'s index gives, for its rows before the
+/// index loads again.
+fn remember_name(url: &str, name: Option<String>) {
+   let Some(path) = home_file(NAMES_FILE) else {
+      return;
+   };
+   let mut guard = NAMES.lock().unwrap_or_else(PoisonError::into_inner);
+   let map = guard.get_or_insert_with(|| read_json(&path));
+   let changed = match name {
+      Some(name) => map.insert(url.to_owned(), name.clone()).as_ref() != Some(&name),
+      None => map.remove(url).is_some(),
+   };
+   if changed && let Err(err) = write_json(&path, &*map) {
+      log::warn!("saving repository names: {err}");
+   }
 }
 
 /// The user's repositories, read from `repos.json` once the runtime started.
@@ -605,8 +905,28 @@ fn with_repos<T>(f: impl FnOnce(&mut Vec<Repo>) -> T) -> T {
    if guard.is_none()
       && let Some(path) = home_file(LIST_FILE)
    {
+      let existed = path.exists();
+      let mut list = read_list(&path);
+      if let Some(offered_path) = home_file(OFFERED_FILE) {
+         let mut offered = read_json::<Vec<String>>(&offered_path);
+         // Installs from before this file had Sunbird Plugins from the start.
+         if existed && !offered_path.exists() {
+            offered.push(SUNBIRD_PLUGINS.to_owned());
+         }
+         let before = offered.len();
+         if offer_defaults(&mut list, &mut offered)
+            && let Err(err) = write_json(&path, &list)
+         {
+            log::warn!("adding default repositories: {err}");
+         }
+         if offered.len() != before
+            && let Err(err) = write_json(&offered_path, &offered)
+         {
+            log::warn!("{err}");
+         }
+      }
       *guard = Some(
-         read_list(&path)
+         list
             .into_iter()
             .map(|url| {
                Repo {
@@ -897,10 +1217,7 @@ pub(crate) fn updates(installed: &[(String, String)]) -> Vec<Newer> {
          },
       };
       for name in names {
-         let Some(download) = listed
-            .iter()
-            .find(|item| item.name == name)
-            .and_then(|item| item.download.clone())
+         let Some((_, download)) = listed.iter().find(|item| item.name == name).and_then(followed)
          else {
             continue;
          };
@@ -972,7 +1289,13 @@ mod tests {
          label("https://github.com/someone/plugins/releases/latest/download/external.json"),
          "someone/plugins"
       );
-      assert_eq!(label(INDEX), INDEX);
+      assert_eq!(fallback_label(INDEX), "example.com/sunbird");
+      assert_eq!(
+         fallback_label("https://plugins.dariussbezy.fun/rusty/index.json"),
+         "plugins.dariussbezy.fun/rusty"
+      );
+      assert_eq!(fallback_label(COMMUNITY_PLUGINS), "dariussbezy/rusty-community-plugins");
+      assert_eq!(label(SUNBIRD_PLUGINS), "Sunbird Plugins");
    }
 
    #[test]
@@ -982,7 +1305,7 @@ mod tests {
          {"name": "shader", "description": "Shades", "format": "wasm",
           "platform": ["linux-x86_64"]}
       ]"#;
-      let listed = parse_index(INDEX, site).unwrap();
+      let listed = parse_index(INDEX, site).unwrap().listed;
       assert_eq!(listed.len(), 2);
       assert_eq!(listed[0].warning, None);
       assert_eq!(listed[0].repo.as_deref(), Some(INDEX));
@@ -1003,7 +1326,7 @@ mod tests {
          r#"[{{"name": "pin-dms", "url": "dist/pin.wasm?raw=1", "sha256": "{hash}"}},
             {{"name": "abs", "url": "https://cdn.example.org/abs.js"}}]"#
       );
-      let listed = parse_index(INDEX, release.as_bytes()).unwrap();
+      let listed = parse_index(INDEX, release.as_bytes()).unwrap().listed;
       assert!(listed[0].format == Format::Wasm);
       assert_eq!(
          listed[0].download,
@@ -1027,7 +1350,7 @@ mod tests {
          {"name": "good"},
          {"name": "good", "url": "other.js"}
       ]"#;
-      let listed = parse_index(INDEX, body).unwrap();
+      let listed = parse_index(INDEX, body).unwrap().listed;
       assert_eq!(
          listed
             .iter()
@@ -1035,7 +1358,7 @@ mod tests {
             .collect::<Vec<_>>(),
          ["good"]
       );
-      assert!(parse_index(INDEX, b"{\"plugins\": []}").is_err());
+      assert!(parse_index(INDEX, b"{\"plugins\": {}}").is_err());
       assert!(parse_index(INDEX, b"<html>").is_err());
       let huge = format!("[{}]", " ".repeat(INDEX_LIMIT));
       assert!(parse_index(INDEX, huge.as_bytes()).is_err());
@@ -1053,7 +1376,7 @@ mod tests {
       ));
       std::fs::create_dir_all(&dir).unwrap();
       let list = dir.join(LIST_FILE);
-      assert_eq!(read_list(&list), Vec::<String>::new());
+      assert_eq!(read_list(&list), [COMMUNITY_PLUGINS, SUNBIRD_PLUGINS]);
       write_json(&list, &[INDEX, "http://example.com/old.json"]).unwrap();
       assert_eq!(read_list(&list), [INDEX]);
       std::fs::write(&list, b"not json").unwrap();
@@ -1065,6 +1388,58 @@ mod tests {
       write_json(&sources, &map).unwrap();
       assert_eq!(read_json::<Sources>(&sources), map);
       std::fs::remove_dir_all(dir).unwrap();
+   }
+
+   #[test]
+   fn reads_names_channels_and_themes() {
+      let hash = "ab".repeat(32);
+      let named = format!(
+         r#"{{"name": "  My\n Plugins ", "plugins": [
+            {{"name": "ocean", "type": "theme", "version": "1.0.0",
+              "channels": {{"latest": "1.0.0", "beta": "1.1.0-beta.1"}},
+              "versions": {{"1.1.0-beta.1": {{"url": "ocean-beta.js", "sha256": "{hash}"}}}}}},
+            {{"name": "plain"}}]}}"#
+      );
+      let index = parse_index(INDEX, named.as_bytes()).unwrap();
+      assert_eq!(index.name.as_deref(), Some("My Plugins"));
+      let ocean = &index.listed[0];
+      assert!(ocean.theme);
+      assert!(!index.listed[1].theme);
+      assert_eq!(ocean.version.as_deref(), Some("1.0.0"));
+      assert_eq!(
+         ocean
+            .channels
+            .iter()
+            .map(|(channel, _)| channel.as_str())
+            .collect::<Vec<_>>(),
+         ["latest", "beta"]
+      );
+      assert_eq!(ocean.versions[0].0, "1.1.0-beta.1");
+
+      let valenced = format!(
+         r#"{{"format": 1, "name": "Valenced Community Plugins", "plugins": {{
+            "a.b.SilentTyping": {{"name": "Silent Typing", "tags": ["fonts"],
+               "channels": {{"latest": "2.0.0", "beta": "9.0.0"}},
+               "versions": {{"2.0.0": {{"url": "https://x.example/2.zip", "sha256": "{hash}"}}}}}}}}}}"#
+      );
+      let index = parse_index(INDEX, valenced.as_bytes()).unwrap();
+      assert_eq!(index.name.as_deref(), Some("Valenced Community Plugins"));
+      let silent = &index.listed[0];
+      assert_eq!(silent.name, "silent-typing");
+      assert!(silent.theme);
+      // `beta` points to a version the index doesn't serve.
+      assert_eq!(silent.channels.len(), 1);
+   }
+
+   #[test]
+   fn offers_each_default_once() {
+      let mut list = vec![SUNBIRD_PLUGINS.to_owned(), INDEX.to_owned()];
+      let mut offered = vec![SUNBIRD_PLUGINS.to_owned()];
+      assert!(offer_defaults(&mut list, &mut offered));
+      assert_eq!(list, [COMMUNITY_PLUGINS, SUNBIRD_PLUGINS, INDEX]);
+      list.remove(0);
+      assert!(!offer_defaults(&mut list, &mut offered));
+      assert_eq!(list, [SUNBIRD_PLUGINS, INDEX]);
    }
 
    #[test]
