@@ -149,6 +149,8 @@ enum Overlay {
    /// Valenced's "Select a channel or version" sheet for an installed
    /// plugin, by plugin index.
    PickRef(usize),
+   /// The options sheet of Rusty's built-in telemetry blocker.
+   TelemetryOptions,
    /// The plugin scanner blocked a listing; installing it anyway is the
    /// user's call. What it found is in [`BLOCKED`].
    ConfirmUnsafe(Listing),

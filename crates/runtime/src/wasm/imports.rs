@@ -652,6 +652,10 @@ impl gateway::Host for Guest {
    ) -> Result<Resource<Subscription>, gateway::GatewayError> {
       self.hook(tag, &event, filter, false)
    }
+
+   fn online_friends(&mut self) -> Option<u32> {
+      None
+   }
 }
 
 impl gateway::HostSubscription for Guest {
@@ -1336,6 +1340,12 @@ impl<T: Send> discord::HostWithStore<T> for HasSelf<Guest> {
    ) -> Result<discord::Response, discord::RequestError> {
       api(&owner(accessor), "GET", path, None).await
    }
+
+   async fn favorite_gifs(
+      _accessor: &Accessor<T, Self>,
+   ) -> Result<Vec<discord::FavoriteGif>, discord::FavoritesError> {
+      Err(discord::FavoritesError::Unreadable)
+   }
 }
 
 impl<T: Send> discord_write::HostWithStore<T> for HasSelf<Guest> {
@@ -1362,6 +1372,10 @@ impl<T: Send> discord_write::HostWithStore<T> for HasSelf<Guest> {
       })
       .await
       .ok_or("no thread")?
+   }
+
+   async fn mark_read(_accessor: &Accessor<T, Self>, _guilds: Vec<u64>) -> Result<(), String> {
+      Err("marking servers read is desktop only".to_owned())
    }
 
    async fn authorize(
@@ -2346,6 +2360,10 @@ impl ui::Host for Guest {
          .table
          .push(Mounted::Shortcut(id))
          .map_err(|_| ui::UiError::Failed)
+   }
+
+   fn hook_voice_join_requests(&mut self, _tag: u32) -> Result<Resource<Mounted>, ui::UiError> {
+      Err(ui::UiError::NotOnThisPlatform)
    }
 
    fn add_double_tap(&mut self, tag: u32) -> Result<Resource<Mounted>, ui::UiError> {

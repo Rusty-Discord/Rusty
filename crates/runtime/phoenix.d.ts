@@ -1195,6 +1195,9 @@ declare namespace Phoenix {
     /// to load, until Phoenix Unlock updates.
     minSunbird?: string;
     permissions?: Permission[];
+    /// `"theme"` for a theme plugin (colors, fonts, icons, emojis): it is listed only under
+    /// Themes > Manage theme plugins, never on Plugins or Browse. Written as `// @type theme`.
+    type?: "theme";
   }
 
   /// What the plugin's `phoenix` object reaches. Anything left out is missing or refused.

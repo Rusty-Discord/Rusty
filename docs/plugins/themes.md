@@ -10,6 +10,7 @@ export default {
   description: "Ocean and Forest color themes, and round icons",
   version: "0.1.0",
   author: "You <123456789012345678>",
+  type: "theme",
 } satisfies Phoenix.Manifest;
 ```
 
@@ -40,6 +41,16 @@ phoenix.themePacks.register({
   ],
 });
 ```
+
+## Marking a theme plugin
+
+Mark every theme plugin, so Rusty lists it in the right place before it ever runs:
+
+- In `manifest.ts`, `type: "theme"`. The bundler writes it as the line `// @type theme` at the top of the bundle; a hand-written plugin can carry that line itself.
+- In a Rust plugin, `kind: "theme"` in `sunbird_sdk::plugin!`, which writes `"type": "theme"` into its `sunbird:manifest` section.
+- In a repository index, `"type": "theme"` on its entry (`bundle-plugins.ts` copies it from the manifest).
+
+A plugin marked this way shows **only** under **Themes > Manage theme plugins**, and its **+** (Browse Theme Plugins) is the only place that lists it. It never shows on the **Plugins** page or on **Plugins > Browse**, like Valenced's `claimPlugins`. A plugin that isn't marked still moves there from its first `register` call.
 
 ## What happens
 

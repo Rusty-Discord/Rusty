@@ -150,6 +150,11 @@ impl From<arguments::Argument> for commands::Argument {
 }
 
 impl commands::HostCommand for Guest {
+   /// Phones have no suggestion list, so commands run with what was typed.
+   fn suggest(&mut self, _command: Resource<Command>, _parameter: String) -> Result<(), String> {
+      Ok(())
+   }
+
    fn drop(&mut self, command: Resource<Command>) -> wasmtime::Result<()> {
       self.table.delete(command)?;
       Ok(())

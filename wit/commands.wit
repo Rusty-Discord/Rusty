@@ -50,7 +50,19 @@ interface commands {
       send(string),
    }
 
-   resource command;
+   /// One value `suggestions-handler.suggest` offers for a parameter.
+   record suggestion {
+      /// What the list shows.
+      label: string,
+      /// What the parameter takes when it is picked.
+      value: string,
+   }
+
+   resource command {
+      /// Has Discord ask the plugin for values of the text parameter `parameter` while it is
+      /// typed. Phones have no list and run the command with what was typed.
+      suggest: func(parameter: string) -> result<_, string>;
+   }
 
    /// A command taking no parameters, run through `commands-handler.run` with whatever was typed
    /// after `/name`. Dropping the handle unregisters it.
