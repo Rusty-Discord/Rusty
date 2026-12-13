@@ -10,6 +10,7 @@ use phoenix_runtime::{
       self,
       Fetch,
       Person,
+      PluginRef,
    },
    update::{
       self,
@@ -57,6 +58,7 @@ use crate::settings::{
       InputKind,
       button_row,
       section,
+      section_with_note,
       switch_row,
       text_field,
    },
@@ -73,7 +75,6 @@ use crate::settings::{
 const ICON_RUSTY: &str = "res://ic_mana_settings_info";
 const ICON_SETTINGS: &str = "res://ic_mana_settings";
 const ICON_GLOBE: &str = "res://ic_mana_globe_earth";
-const ICON_LOCK: &str = "res://ic_mana_lock";
 const ICON_ID: &str = "res://ic_mana_id";
 const ICON_INFO: &str = "res://ic_mana_circle_information";
 const ICON_FLAG: &str = "res://ic_mana_flag";
@@ -813,8 +814,9 @@ pub fn plugins_sections(plugins: &[PluginInfo], filters: &Filters, search: &str)
    if filters.reverse {
       shown.reverse();
    }
-   let cards = if shown.is_empty() {
-      vec![centered_text(
+   let mut cards = telemetry_card(filters, search).into_iter().collect::<Vec<_>>();
+   if shown.is_empty() {
+      cards.push(centered_text(
          if plugins.is_empty() {
             "No plugins installed. Tap + to browse plugins."
          } else {
@@ -823,19 +825,47 @@ pub fn plugins_sections(plugins: &[PluginInfo], filters: &Filters, search: &str)
          16.0,
          500,
          Color::Muted.argb(),
-      )]
+      ));
    } else {
-      shown
-         .into_iter()
-         .map(|(index, plugin)| installed_card(index, plugin))
-         .collect()
-   };
+      cards.extend(shown.into_iter().map(|(index, plugin)| installed_card(index, plugin)));
+   }
    vec![
       search_bar(Field::SearchPlugins, search, FilterPage::Plugins),
       card_list("", cards),
       // Room under the last card for the add button.
       spacer_block(72.0),
    ]
+}
+
+/// Rusty's built-in telemetry blocker, as a plugin card with its switch,
+/// while the Plugins page's search and filters let it show.
+fn telemetry_card(filters: &Filters, search: &str) -> Option<Tree> {
+   const NAME: &str = "Block Telemetry";
+   const DESCRIPTION: &str = "Drops Discord's analytics events and client metrics (/science, \
+                              /metrics, /track) before they leave. Nothing else is touched.";
+   let on = phoenix_runtime::telemetry::blocking();
+   let passes = |filter: &PluginFilter| {
+      match filter {
+         PluginFilter::Enabled => on,
+         PluginFilter::Disabled => !on,
+         // Its switch is its setting, and the default filter is Configurable.
+         PluginFilter::Internal | PluginFilter::Configurable => true,
+         PluginFilter::Errors | PluginFilter::PendingUpdate => false,
+      }
+   };
+   let picked = &filters.plugins;
+   let shown = picked.is_empty()
+      || if filters.match_all { picked.iter().all(passes) } else { picked.iter().any(passes) };
+   (shown && searched(search, &[NAME, "telemetry", "analytics", DESCRIPTION])).then(|| {
+      plugin_card(
+         NAME,
+         None,
+         Some("Built into Rusty"),
+         DESCRIPTION,
+         vec![switch(on, Press::ToggleTelemetry)],
+         Press::ToggleTelemetry,
+      )
+   })
 }
 
 fn spacer_block(height: f64) -> Tree {
@@ -849,15 +879,10 @@ fn spacer_block(height: f64) -> Tree {
    )
 }
 
-/// Every listing on Browse: Rusty's catalog, then each repository that is on,
-/// by name, the first listing of a name winning.
+/// Every listing on Browse: each repository that is on, by name, the first
+/// listing of a name winning.
 pub fn listings() -> Vec<(Listed, Listing, String)> {
    let mut listings = Vec::new();
-   if let Catalog::Loaded(listed) = update::catalog() {
-      for (index, plugin) in listed.into_iter().enumerate() {
-         listings.push((plugin, Listing::Catalog(index), "Rusty Plugins".to_owned()));
-      }
-   }
    for (repo_index, repo) in repos::list().iter().enumerate() {
       if !repos::enabled(&repo.url) {
          continue;
@@ -904,17 +929,17 @@ fn listing_description(plugin: &Listed) -> String {
 }
 
 /// Valenced's Browse Plugins page.
+/// With `themes_only`, from Manage theme plugins, it lists theme plugins
+/// (colors, fonts, icons, emojis) and nothing else.
 pub fn browse_sections(
    plugins: &[PluginInfo],
    filters: &Filters,
    search: &str,
    kept: &[String],
+   themes_only: bool,
 ) -> Vec<Tree> {
    let mut problems = Vec::new();
-   let mut loading = matches!(update::catalog(), Catalog::Unfetched | Catalog::Loading);
-   if let Catalog::Failed(err) = update::catalog() {
-      problems.push(format!("Rusty Plugins: {err}"));
-   }
+   let mut loading = false;
    for repo in repos::list() {
       if !repos::enabled(&repo.url) {
          continue;
@@ -932,6 +957,7 @@ pub fn browse_sections(
       .filter(|(plugin, ..)| {
          kept.contains(&plugin.name) || !plugins.iter().any(|other| other.name == plugin.name)
       })
+      .filter(|(plugin, ..)| !themes_only || plugin.is_theme())
       .filter(|(plugin, listing, _)| {
          let hidden = matches!(listing, Listing::Repo(repo, _)
             if repos::list().get(*repo).is_some_and(|repo| filters.hidden_repos.contains(&repo.url)));
@@ -1109,13 +1135,7 @@ pub fn advanced_sections(repo_draft: &str, install_draft: &str) -> Vec<Tree> {
    if repo_draft.trim().is_empty() {
       add.set(prop!("opacity"), Some(Value::F64(0.5)));
    }
-   let mut repo_rows = vec![table_row(
-      Some(ICON_LOCK),
-      "Rusty",
-      Some("Plugins built into Rusty."),
-      None,
-      None,
-   )];
+   let mut repo_rows = Vec::new();
    for (index, repo) in repos::list().iter().enumerate() {
       let detail = match &repo.state {
          Fetch::Loaded(listed) if listed.len() == 1 => "1 plugin".to_owned(),
@@ -1535,9 +1555,6 @@ fn plugin_filters_sheet(filters: &Filters) -> Tree {
 
 fn browse_filters_sheet(filters: &Filters) -> Tree {
    let mut repo_rows = Vec::new();
-   if matches!(update::catalog(), Catalog::Loaded(ref listed) if !listed.is_empty()) {
-      repo_rows.push(check_row(None, "Rusty Plugins", Some(update::SITE), true, Press::Measure));
-   }
    for (index, repo) in repos::list().iter().enumerate() {
       if !repos::enabled(&repo.url) {
          continue;
@@ -1687,7 +1704,7 @@ fn plugin_options_sheet(index: usize, plugin: &PluginInfo) -> Tree {
       .map(|url| format!("{} ({url})", repos::label(url)))
       .unwrap_or_else(|| {
          if plugin.installed {
-            "A file, a link or Rusty's catalog".to_owned()
+            "A file or a link".to_owned()
          } else {
             "Built into Rusty".to_owned()
          }
@@ -1704,13 +1721,41 @@ fn plugin_options_sheet(index: usize, plugin: &PluginInfo) -> Tree {
       ));
    }
    updates.push(table_row(Some(ICON_GLOBE), "Repository", Some(&*repository), None, None));
+   // Valenced's installed version with its refresh button, and its picker
+   // of a channel or version.
+   let from_repo = repos::sources().contains_key(&plugin.name);
+   let installed_version = plugin
+      .header
+      .version
+      .clone()
+      .or_else(|| repos::installed_version(&plugin.name))
+      .unwrap_or_else(|| "-".to_owned());
+   let refresh = from_repo.then(|| {
+      icon_button(
+         ICON_RELOAD,
+         "Refresh",
+         Variant::Secondary,
+         32.0,
+         false,
+         Press::RefreshPlugin(index),
+      )
+   });
    updates.push(table_row(
       Some(ICON_TAG),
-      "Version",
-      Some(plugin.header.version.as_deref().unwrap_or("-")),
-      None,
+      "Installed version",
+      Some(&*installed_version),
+      refresh,
       None,
    ));
+   if from_repo {
+      updates.push(table_row(
+         Some(ICON_FILTERS),
+         "Channel or version",
+         Some(&*ref_text(&plugin.name)),
+         None,
+         Some(Press::Show(Overlay::PickRef(index))),
+      ));
+   }
 
    let permissions = if plugin.permissions.is_empty() {
       "Its own settings and storage only".to_owned()
@@ -1839,10 +1884,162 @@ fn listing_sheet(listing: Listing) -> Option<Tree> {
       padded(info_block, [0.0, 8.0, 0.0, 0.0]),
       section("Details", details),
    ];
+   // Valenced's channels: installs follow the one picked as it moves.
+   let channels = plugin
+      .channels
+      .iter()
+      .enumerate()
+      .filter_map(|(at, (channel, version))| {
+         let at = u16::try_from(at).ok()?;
+         Some(table_row(
+            Some(ICON_RELOAD),
+            channel,
+            Some(&*format!("v{version}")),
+            None,
+            Some(Press::Show(Overlay::ConfirmChannel(listing, at))),
+         ))
+      })
+      .collect::<Vec<_>>();
+   if channels.len() > 1 {
+      kids.push(section("Follow a channel", channels));
+   }
    if versions.len() > 1 {
-      kids.push(section("Versions", versions));
+      kids.push(section("Stay on a version", versions));
    }
    Some(sheet(kids))
+}
+
+/// [`Press::PickChannel`]'s place for `latest` when the index names no
+/// channels: the plugin updates to its default download again.
+pub const FOLLOW_LATEST: u16 = u16::MAX;
+
+/// What installed plugin `name` follows, for its options sheet.
+fn ref_text(name: &str) -> String {
+   match repos::plugin_ref(name) {
+      Some(PluginRef::Version(version)) => format!("Stays on v{version}"),
+      Some(PluginRef::Channel(channel)) => format!("Follows {channel}"),
+      None if repos::held(name) => "Stays on its installed version".to_owned(),
+      None => format!("Follows {}", repos::LATEST),
+   }
+}
+
+/// Valenced's "Select a channel or version" sheet for installed plugin
+/// `index`: its repository's channels to follow, then each version to stay
+/// on, with Refresh.
+fn ref_picker_sheet(index: usize, plugin: &PluginInfo) -> Tree {
+   let title = row(8.0, vec![
+      grow(sheet_title("Select a channel or version")),
+      icon_button(
+         ICON_RELOAD,
+         "Refresh",
+         Variant::Secondary,
+         32.0,
+         false,
+         Press::RefreshPlugin(index),
+      ),
+   ]);
+   let listed = repos::sources()
+      .get(&plugin.name)
+      .and_then(|repo| repos::find(repo, &plugin.name));
+   let Some(item) = listed else {
+      return sheet(vec![
+         title,
+         text_fill(
+            "Its repository doesn't list it right now. Refresh, or check the repository is on.",
+            16.0,
+            500,
+            Color::Muted.argb(),
+         ),
+      ]);
+   };
+   let picked = repos::plugin_ref(&plugin.name);
+   let running = repos::installed_version(&plugin.name).or_else(|| plugin.header.version.clone());
+   let following = match &picked {
+      Some(PluginRef::Channel(channel)) => Some(channel.as_str()),
+      Some(PluginRef::Version(_)) => None,
+      None if repos::held(&plugin.name) => None,
+      None => Some(repos::LATEST),
+   };
+   let channels = item
+      .channels
+      .iter()
+      .enumerate()
+      .filter_map(|(at, (channel, version))| {
+         let at = u16::try_from(at).ok()?;
+         Some(table_row(
+            None,
+            channel,
+            Some(&*format!("v{version}")),
+            Some(radio(following == Some(channel.as_str()))),
+            Some(Press::PickChannel(index, at)),
+         ))
+      })
+      .collect::<Vec<_>>();
+   let stays = match &picked {
+      Some(PluginRef::Version(version)) => Some(version.clone()),
+      _ if repos::held(&plugin.name) => running.clone(),
+      _ => None,
+   };
+   let versions = item
+      .versions
+      .iter()
+      .enumerate()
+      .filter_map(|(at, (version, _))| {
+         let at = u16::try_from(at).ok()?;
+         let mut notes = item
+            .channels
+            .iter()
+            .filter(|(_, target)| target == version)
+            .map(|(channel, _)| channel.clone())
+            .collect::<Vec<_>>();
+         if running.as_deref() == Some(version.as_str()) {
+            notes.insert(0, "installed".to_owned());
+         }
+         let notes = notes.join(" \u{2022} ");
+         Some(table_row(
+            None,
+            &format!("v{version}"),
+            (!notes.is_empty()).then_some(notes.as_str()),
+            Some(radio(stays.as_deref() == Some(version.as_str()))),
+            Some(Press::PickVersion(index, at)),
+         ))
+      })
+      .collect::<Vec<_>>();
+   let mut kids = vec![title];
+   if channels.is_empty() {
+      kids.push(section_with_note(
+         "Follow a channel",
+         vec![table_row(
+            None,
+            repos::LATEST,
+            item.version.as_deref().map(|version| format!("v{version}")).as_deref(),
+            Some(radio(following == Some(repos::LATEST))),
+            Some(Press::PickChannel(index, FOLLOW_LATEST)),
+         )],
+         Some("Installs exactly what the channel points to. Updates install automatically as the channel moves."),
+      ));
+   } else {
+      kids.push(section_with_note(
+         "Follow a channel",
+         channels,
+         Some("Installs exactly what the channel points to. Updates install automatically as the channel moves."),
+      ));
+   }
+   if versions.is_empty() {
+      kids.push(text_fill(
+         "This repository lists no versions to pick from.",
+         16.0,
+         500,
+         Color::Muted.argb(),
+      ));
+   } else {
+      kids.push(section_with_note(
+         "Stay on a version",
+         versions,
+         Some("Pauses updates for this plugin."),
+      ));
+   }
+   sheet(kids)
 }
 
 /// As many names as read well, like Valenced's author button: `You, Someone
@@ -1929,6 +2126,25 @@ pub fn overlay(overlay: Overlay, plugins: &[PluginInfo], filters: &Filters) -> O
          plugin(index).map(|info| plugin_options_sheet(index, info))
       },
       Overlay::ListingDetails(listing) => listing_sheet(listing),
+      Overlay::PickRef(index) => plugin(index).map(|info| ref_picker_sheet(index, info)),
+      Overlay::ConfirmChannel(listing, at) => {
+         let (item, _) = self::listing(listing)?;
+         let (channel, version) = item.channels.get(usize::from(at))?;
+         let name = display_name(&item.name);
+         Some(alert(
+            &format!("Install {name} {version}?"),
+            vec![text_fill(
+               &format!("It follows {channel} from here on, updating as {channel} moves."),
+               16.0,
+               500,
+               Color::Muted.argb(),
+            )],
+            vec![
+               alert_button("Install", Variant::Primary, Press::Confirm(overlay)),
+               alert_button("Cancel", Variant::Secondary, Press::CloseOverlay),
+            ],
+         ))
+      },
       Overlay::Filters(FilterPage::Plugins) => Some(plugin_filters_sheet(filters)),
       Overlay::Filters(FilterPage::Browse) => Some(browse_filters_sheet(filters)),
       Overlay::ConfirmInstall(listing) => install_alert(listing),
@@ -2054,7 +2270,7 @@ pub fn overlay(overlay: Overlay, plugins: &[PluginInfo], filters: &Filters) -> O
 }
 
 /// The add button at the Plugins page's bottom right, opening Browse.
-pub fn add_button() -> Tree {
+pub fn add_button(press: Press) -> Tree {
    let mut fab = colored(
       node(
          ViewKind::View,
@@ -2084,7 +2300,7 @@ pub fn add_button() -> Tree {
    // Discord's floating action button: round, lifted, and darkening while
    // held with the press program its own buttons run.
    press_program(&mut fab, Variant::Primary);
-   fab = pressable(fab, "Browse Plugins", Press::OpenInstall);
+   fab = pressable(fab, "Browse Plugins", press);
    fab
 }
 

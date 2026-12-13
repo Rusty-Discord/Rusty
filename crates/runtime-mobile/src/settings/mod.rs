@@ -146,6 +146,12 @@ enum Overlay {
    /// Installs one version of a listing, by its place in
    /// [`phoenix_runtime::update::Listed::versions`].
    ConfirmVersion(Listing, u16),
+   /// Has a listing follow a channel, by its place in
+   /// [`phoenix_runtime::update::Listed::channels`].
+   ConfirmChannel(Listing, u16),
+   /// Valenced's "Select a channel or version" sheet for an installed
+   /// plugin, by plugin index.
+   PickRef(usize),
    /// The plugin scanner blocked a listing; installing it anyway is the
    /// user's call. What it found is in [`BLOCKED`].
    ConfirmUnsafe(Listing),
@@ -183,6 +189,16 @@ enum Press {
    OpenConsole,
    /// Browse Plugins.
    OpenInstall,
+   /// Browse Plugins showing theme plugins only, from Manage theme plugins.
+   OpenInstallThemes,
+   /// Turns Rusty's built-in telemetry blocker on or off.
+   ToggleTelemetry,
+   /// Fetches an installed plugin's repository again and checks for updates.
+   RefreshPlugin(usize),
+   /// Has an installed plugin follow a channel, or stay on a version, by its
+   /// place in its listing's channels or versions.
+   PickChannel(usize, u16),
+   PickVersion(usize, u16),
    /// A plugin's settings page.
    OpenPlugin(usize),
    /// A plugin's code page, and saving what it holds.
@@ -259,6 +275,8 @@ enum Press {
    OpenSite,
    /// Rusty Manager, which installs Rusty's updates on Android.
    OpenManager,
+   /// The Discord channel new IPAs are posted in, for iOS updates.
+   GetIpa,
    /// A progress bar's track, which reports its width for its fill's spring.
    Measure,
    ToggleStaff,
@@ -415,6 +433,9 @@ struct Settings {
    /// Plugins installed from Browse since it opened, which stay listed there
    /// to be turned on until Browse opens again, as on Valenced.
    browse_kept:    Vec<String>,
+   /// Whether Browse lists theme plugins only, opened from Manage theme
+   /// plugins.
+   browse_themes:  bool,
 }
 
 static SETTINGS: LazyLock<Mutex<Settings>> = LazyLock::new(|| {
@@ -438,6 +459,7 @@ static SETTINGS: LazyLock<Mutex<Settings>> = LazyLock::new(|| {
       install_status: None,
       overlay:        None,
       browse_kept:    Vec::new(),
+      browse_themes:  false,
       filters:        Filters {
          plugins:        vec![PluginFilter::Configurable],
          match_all:      true,

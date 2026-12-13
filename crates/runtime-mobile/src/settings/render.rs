@@ -342,6 +342,7 @@ impl Settings {
          | Job::Press(
             Press::PickFile
             | Press::OpenSite
+            | Press::GetIpa
             | Press::OpenManager
             | Press::Measure
             | Press::CheckUpdates
@@ -382,6 +383,9 @@ impl Settings {
             Press::MoveRepo(..)
             | Press::RefreshRepo(_)
             | Press::CopyRepoUrl(_)
+            | Press::RefreshPlugin(_)
+            | Press::PickChannel(..)
+            | Press::PickVersion(..)
             | Press::ApplyUpdate,
          ) => {
             self.overlay = None;
@@ -456,9 +460,10 @@ impl Settings {
             ops
          },
          Job::Press(Press::OpenPlugin(index)) => self.open_fresh(PageKind::Plugin(index)),
-         Job::Press(Press::OpenInstall) => {
+         Job::Press(press @ (Press::OpenInstall | Press::OpenInstallThemes)) => {
             self.install_status = None;
             self.browse_kept.clear();
+            self.browse_themes = press == Press::OpenInstallThemes;
             self.open_fresh(PageKind::Install)
          },
          Job::Press(Press::EditCode(index)) => self.open_fresh(PageKind::Code(index)),
@@ -471,6 +476,7 @@ impl Settings {
             | Press::ToggleRepo(_)
             | Press::ToggleHeld(_)
             | Press::ToggleAutoUpdate
+            | Press::ToggleTelemetry
             | Press::ToggleCapture),
          ) => self.rerender_all(Some(press)),
          Job::Press(Press::Back) => {
@@ -553,12 +559,14 @@ impl Settings {
          PageKind::Console => ("Console".to_owned(), console_sections()),
          PageKind::Install => {
             (
-               "Browse Plugins".to_owned(),
+               if self.browse_themes { "Browse Theme Plugins" } else { "Browse Plugins" }
+                  .to_owned(),
                browse_sections(
                   &self.plugins,
                   &self.filters,
                   self.draft(Field::SearchBrowse),
                   &self.browse_kept,
+                  self.browse_themes,
                ),
             )
          },
@@ -887,7 +895,11 @@ impl Settings {
             .first_mut()
             .and_then(|outer| outer.kids.first_mut())
          {
-            frame.kids.push(add_button());
+            frame.kids.push(add_button(if kind == PageKind::ThemePlugins {
+               Press::OpenInstallThemes
+            } else {
+               Press::OpenInstall
+            }));
          }
       }
 

@@ -44,6 +44,21 @@ pub fn relaunch() -> Result<(), String> {
       Ok(())
    }
 }
+/// The Discord channel each new Rusty IPA is posted in, as a link Discord
+/// opens itself. iOS has no in-app installer, so its updates come from there.
+pub const IPA_CHANNEL: &str = "discord://-/channels/IPA_GUILD/IPA_CHANNEL";
+
+/// Takes the user to where a new Rusty comes from on iOS: the IPA channel,
+/// inside Discord. GitHub only when Discord can't open it.
+pub fn open_ios_update() {
+   if let Err(err) = picker::open(IPA_CHANNEL) {
+      log::error!("opening the IPA channel: {err}");
+      if let Err(err) = picker::open(phoenix_runtime::update::SITE) {
+         log::error!("opening {}: {err}", phoenix_runtime::update::SITE);
+      }
+   }
+}
+
 mod socket;
 #[cfg(target_os = "android")] mod staff;
 #[cfg(target_os = "android")] mod store;
@@ -428,7 +443,7 @@ impl Platform for Mobile {
 
    #[cfg(target_os = "ios")]
    fn loader_update_hint(&self) -> &'static str {
-      "install the new Rusty IPA from GitHub over this one"
+      "tap to get the new IPA in the Rusty channel"
    }
 
    fn route(&self, request: &remote::Request) -> Option<remote::Reply> {

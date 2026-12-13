@@ -66,7 +66,7 @@ fn rusty_item() -> Option<Tree> {
    } else if cfg!(target_os = "android") {
       "Install it with Rusty Manager".to_owned()
    } else {
-      "Install the new IPA over this one".to_owned()
+      "Get the new IPA in the Rusty channel".to_owned()
    };
    let trailing = if busy {
       label("Updating", 14.0, 700, BLURPLE)
@@ -75,7 +75,7 @@ fn rusty_item() -> Option<Tree> {
    } else if cfg!(target_os = "android") {
       pill("Open", Press::OpenManager)
    } else {
-      pill("Get", Press::OpenSite)
+      pill("Get", Press::GetIpa)
    };
    let mut kids = vec![heading(
       badge(GREEN, 44.0, ICON_RELOAD),

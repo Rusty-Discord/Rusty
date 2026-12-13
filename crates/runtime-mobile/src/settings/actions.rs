@@ -381,11 +381,31 @@ fn press(pressed: Press) {
       Press::ToggleRemoteShell => {
          phoenix_runtime::set_remote_shell_enabled(!phoenix_runtime::remote_shell_enabled());
       },
-      Press::OpenInstall => {
-         phoenix_runtime::update::fetch_catalog();
-         repos::fetch_all(false);
+      Press::OpenInstall | Press::OpenInstallThemes => repos::fetch_all(false),
+      Press::ToggleTelemetry => {
+         let on = !phoenix_runtime::telemetry::blocking();
+         match phoenix_runtime::telemetry::set_blocking(on) {
+            Ok(()) if on => toast("Blocking Discord telemetry"),
+            Ok(()) => toast("Discord telemetry allowed"),
+            Err(err) => toast(&format!("Couldn't change the telemetry blocker: {err}")),
+         }
       },
+      Press::RefreshPlugin(index) => {
+         if let Some(plugin) = plugin(index) {
+            match repos::sources().get(&plugin.name) {
+               Some(repo) => {
+                  repos::refresh(repo);
+                  phoenix_runtime::update::check_now();
+                  toast(&format!("Checking {} for updates", layout::display_name(&plugin.name)));
+               },
+               None => toast("It isn't from a repository, so it has nothing to check"),
+            }
+         }
+      },
+      Press::PickChannel(index, at) => pick_ref(index, at, true),
+      Press::PickVersion(index, at) => pick_ref(index, at, false),
       Press::OpenAdvanced => repos::fetch_all(false),
+      Press::GetIpa => crate::open_ios_update(),
       Press::OpenManager => {
          #[cfg(target_os = "android")]
          crate::manager::open();
@@ -504,7 +524,26 @@ fn confirm(overlay: Overlay) {
             toast(&format!("Couldn't reload Discord: {err}"));
          }
       },
-      Overlay::PluginOptions(_)
+      Overlay::ConfirmChannel(listing, at) => {
+         let Some((item, _)) = layout::listing(listing) else {
+            toast("That plugin is no longer listed");
+            return;
+         };
+         let Some((channel, version)) = item.channels.get(usize::from(at)).cloned() else {
+            toast("That channel is no longer listed");
+            return;
+         };
+         let result = phoenix_runtime::update::follow_channel(&item, &channel);
+         if blocked(&result, listing) {
+            return;
+         }
+         if let Ok(done) = &result {
+            settings().browse_kept.push(done.name.clone());
+         }
+         installed(result, &format!("{} {version} ({channel})", layout::display_name(&item.name)));
+      },
+      Overlay::PickRef(_)
+      | Overlay::PluginOptions(_)
       | Overlay::ListingDetails(_)
       | Overlay::Filters(_)
       | Overlay::RepoOptions(_)
@@ -557,6 +596,50 @@ fn import_font() {
       Ok(true) => pick_font(2),
       Ok(false) => {},
       Err(err) => toast(&format!("Couldn't import the font: {err}")),
+   }
+}
+
+/// Has installed plugin `index` follow channel `at` of its listing
+/// (`channel`), or stay on version `at`, and installs what that points to.
+fn pick_ref(index: usize, at: u16, channel: bool) {
+   let Some(plugin) = plugin(index) else {
+      return;
+   };
+   let name = layout::display_name(&plugin.name);
+   if channel && at == layout::FOLLOW_LATEST {
+      match repos::set_plugin_ref(&plugin.name, None) {
+         Ok(()) => {
+            phoenix_runtime::update::check_now();
+            toast(&format!("{name} follows latest again"));
+         },
+         Err(err) => toast(&format!("Couldn't change updates of {name}: {err}")),
+      }
+      return;
+   }
+   let Some(item) = repos::sources()
+      .get(&plugin.name)
+      .and_then(|repo| repos::find(repo, &plugin.name))
+   else {
+      toast(&format!("{name}'s repository doesn't list it right now, refresh and try again"));
+      return;
+   };
+   let at = usize::from(at);
+   let result = if channel {
+      let Some((channel, version)) = item.channels.get(at).cloned() else {
+         return;
+      };
+      phoenix_runtime::update::follow_channel(&item, &channel)
+         .map(|done| (done, format!("{name} {version} ({channel})")))
+   } else {
+      let Some((version, _)) = item.versions.get(at).cloned() else {
+         return;
+      };
+      phoenix_runtime::update::install_version(&item, &version)
+         .map(|done| (done, format!("{name} {version}")))
+   };
+   match result {
+      Ok((done, label)) => installed(Ok(done), &label),
+      Err(err) => installed(Err(err), &name),
    }
 }
 

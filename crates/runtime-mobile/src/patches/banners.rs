@@ -48,7 +48,7 @@ use crate::{
 pub enum BannerAction {
    None,
    ApplyUpdate,
-   /// Opens the site, where iOS users patch a new IPA.
+   /// Opens the Discord channel new IPAs are posted in, for iOS.
    OpenSite,
    /// Opens Rusty Manager, which installs Android's updates.
    OpenManager,
@@ -614,11 +614,7 @@ pub fn pressed(id: u32) -> Vec<Op> {
       BannerAction::ApplyUpdate => {
          phoenix_runtime::update::apply();
       },
-      BannerAction::OpenSite => {
-         if let Err(err) = crate::picker::open(phoenix_runtime::update::SITE) {
-            log::error!("opening {}: {err}", phoenix_runtime::update::SITE);
-         }
-      },
+      BannerAction::OpenSite => crate::open_ios_update(),
       BannerAction::OpenManager => {
          #[cfg(target_os = "android")]
          crate::manager::open();
