@@ -368,6 +368,7 @@ impl Settings {
             | Press::ResetThemes
             | Press::ToggleTheming
             | Press::RefreshRepos
+            | Press::RefreshPlugin(_)
             | Press::RestoreRepo,
          )
          | Job::Picked(_)
@@ -383,7 +384,6 @@ impl Settings {
             Press::MoveRepo(..)
             | Press::RefreshRepo(_)
             | Press::CopyRepoUrl(_)
-            | Press::RefreshPlugin(_)
             | Press::PickChannel(..)
             | Press::PickVersion(..)
             | Press::ApplyUpdate,
