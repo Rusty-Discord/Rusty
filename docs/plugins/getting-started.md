@@ -1,6 +1,6 @@
 # Getting started
 
-This page takes you from nothing to a plugin running on your phone. It uses the [plugin template](https://github.com/dariussbezy/rusty-plugin-template), which needs only Node.js. Building inside the Rusty repository works too, see [Inside the Rusty repository](#inside-the-rusty-repository).
+This page takes you from nothing to a plugin running on your phone. It uses the [plugin template](https://github.com/Rusty-Discord/rusty-plugin-template), which needs only Node.js. Building inside the Rusty repository works too, see [Inside the Rusty repository](#inside-the-rusty-repository).
 
 ## What you need
 
@@ -12,10 +12,10 @@ This page takes you from nothing to a plugin running on your phone. It uses the 
 
 ## 1. Make your repository from the template
 
-On GitHub, open https://github.com/dariussbezy/rusty-plugin-template and press **Use this template**, or:
+On GitHub, open https://github.com/Rusty-Discord/rusty-plugin-template and press **Use this template**, or:
 
 ```sh
-gh repo create my-rusty-plugins --template dariussbezy/rusty-plugin-template --public --clone
+gh repo create my-rusty-plugins --template Rusty-Discord/rusty-plugin-template --public --clone
 cd my-rusty-plugins
 npm install
 ```
@@ -121,7 +121,7 @@ On iOS there is no `adb forward`: install from a file or a repository, and reloa
 
 ## Inside the Rusty repository
 
-Rusty's own plugins live in `plugins/<name>/` of https://github.com/dariussbezy/Rusty with the same `manifest.ts` and `src/index.ts`. The repository's bundler builds them:
+Rusty's own plugins live in `plugins/<name>/` of https://github.com/Rusty-Discord/Rusty with the same `manifest.ts` and `src/index.ts`. The repository's bundler builds them:
 
 ```sh
 node web/tools/bundle-plugins.ts --out dist hello-rusty      # esbuild on PATH, or ESBUILD=path/to/esbuild
@@ -137,4 +137,4 @@ A Rust plugin is a crate in the Rusty repository's `plugins/` workspace, built b
 
 - [API reference](api-reference.md) for everything `phoenix` has.
 - [Settings](settings.md) and [Pages](pages.md) for UI.
-- [Repositories and publishing](repositories.md) to share it, and the [community repository](https://github.com/dariussbezy/rusty-community-plugins) to list it for everyone.
+- [Repositories and publishing](repositories.md) to share it, and the [community repository](https://github.com/Rusty-Discord/rusty-community-plugins) to list it for everyone.

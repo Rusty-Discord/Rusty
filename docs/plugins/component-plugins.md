@@ -7,7 +7,7 @@ A component plugin is Rust compiled to a WebAssembly component. It reaches the a
 Component plugins build inside the Rusty repository, whose `plugins/` folder is a Cargo workspace with `sunbird-sdk`:
 
 ```sh
-git clone https://github.com/dariussbezy/Rusty
+git clone https://github.com/Rusty-Discord/Rusty
 cd Rusty
 rustup target add wasm32-unknown-unknown       # plugins/rust-toolchain.toml pins the toolchain
 ```

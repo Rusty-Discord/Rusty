@@ -57,7 +57,7 @@ When a feature has no mapping, look in `phoenix.d.ts` and `wit/*.wit` first. If 
 
 ## Step 3: write the port
 
-- Start from [rusty-plugin-template](https://github.com/dariussbezy/rusty-plugin-template), or the closest existing plugin, and copy its shape.
+- Start from [rusty-plugin-template](https://github.com/Rusty-Discord/rusty-plugin-template), or the closest existing plugin, and copy its shape.
 - One `manifest.ts`, one `src/index.ts`. Split into more files only when one is past a few hundred lines.
 - Ask only for the permissions the mapping table says you need.
 - Keep the Valenced plugin's setting titles, descriptions and defaults, so users find the same options.

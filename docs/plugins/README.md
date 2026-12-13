@@ -15,7 +15,7 @@ Start with a script plugin unless you need Rust. Both install the same ways: fro
 
 | You want to | Read |
 | --- | --- |
-| Write your first plugin in ten minutes | [Getting started](getting-started.md) (uses [rusty-plugin-template](https://github.com/dariussbezy/rusty-plugin-template)) |
+| Write your first plugin in ten minutes | [Getting started](getting-started.md) (uses [rusty-plugin-template](https://github.com/Rusty-Discord/rusty-plugin-template)) |
 | Know every manifest field and permission | [Manifest and permissions](manifest.md) |
 | Look up a function | [API reference](api-reference.md), or the one-page [API overview](api-overview.md) |
 | Add a settings page | [Settings, storage and cleanup](settings.md) |
@@ -29,10 +29,10 @@ Start with a script plugin unless you need Rust. Both install the same ways: fro
 
 ## Links
 
-- Rusty: https://github.com/dariussbezy/Rusty
-- Plugin template: https://github.com/dariussbezy/rusty-plugin-template
-- Community plugins (submit yours here): https://github.com/dariussbezy/rusty-community-plugins
-- Community index for the app: `https://dariussbezy.github.io/rusty-community-plugins/index.json`, or `dariussbezy/rusty-community-plugins` in **Add repository**
+- Rusty: https://github.com/Rusty-Discord/Rusty
+- Plugin template: https://github.com/Rusty-Discord/rusty-plugin-template
+- Community plugins (submit yours here): https://github.com/Rusty-Discord/rusty-community-plugins
+- Community index for the app: `https://rusty-discord.github.io/rusty-community-plugins/index.json`, or `Rusty-Discord/rusty-community-plugins` in **Add repository**
 - Discord API payload shapes: https://docs.discord.food/
 - Phoenix's views, props, host modules and accessibility ids: [`docs/phoenix-356207.md`](../phoenix-356207.md)
 

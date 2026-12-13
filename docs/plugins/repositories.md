@@ -11,8 +11,8 @@ Its URL is its identity. Repositories higher in the list win when two serve the 
 
 | Way | Who reviews it | Users add |
 | --- | --- | --- |
-| [rusty-community-plugins](https://github.com/dariussbezy/rusty-community-plugins): open a pull request with your plugin's source | Maintainers, plus CI checks | `dariussbezy/rusty-community-plugins` (or `https://dariussbezy.github.io/rusty-community-plugins/index.json`) |
-| Your own repository from [rusty-plugin-template](https://github.com/dariussbezy/rusty-plugin-template): every push to `main` publishes a release with the bundles and `external.json` | You | `you/your-repo` |
+| [rusty-community-plugins](https://github.com/Rusty-Discord/rusty-community-plugins): open a pull request with your plugin's source | Maintainers, plus CI checks | `Rusty-Discord/rusty-community-plugins` (or `https://rusty-discord.github.io/rusty-community-plugins/index.json`) |
+| Your own repository from [rusty-plugin-template](https://github.com/Rusty-Discord/rusty-plugin-template): every push to `main` publishes a release with the bundles and `external.json` | You | `you/your-repo` |
 | Any static host serving an index and the files | You | The index URL |
 
 The community repository is the place for plugins meant for everyone: it's reviewed, and its CI checks every submission (see its CONTRIBUTING). Your own repository is for plugins you iterate on fast or don't want reviewed.
