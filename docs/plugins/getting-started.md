@@ -4,7 +4,7 @@ This page takes you from nothing to a plugin running on your phone. It uses the 
 
 ## What you need
 
-- Node.js 20 or newer (`node --version`).
+- Node.js 20.11 or newer (`node --version`).
 - Git.
 - A phone with Rusty installed (Android or iOS).
 - For the fast reload loop on Android: `adb` (Android platform-tools) and USB debugging on.
