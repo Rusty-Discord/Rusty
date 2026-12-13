@@ -15,10 +15,10 @@ Conventions used below:
 | Member | Needs | Where | What it does |
 | --- | --- | --- | --- |
 | `phoenix.platform` | - | all | `"android"`, `"ios"`, `"windows"`, `"linux"` or `"macos"`. |
-| `phoenix.log.debug/info/warn/error(...args)` | - | all | Lines in **Rusty > Console** (and `GET /logs` of the debug shell). Values of `secret` settings are replaced with `[redacted]`. |
-| `phoenix.sleep(ms)` | - | all | Promise that resolves after `ms`, at most one hour. Use it instead of `setTimeout`. |
+| `phoenix.log.debug/info/warn/error(...args)` | - | all | Lines in **Settings > Rusty > Console**. Values of `secret` settings are replaced with `[redacted]`. |
+| `phoenix.sleep(ms)` | - | all | Promise that resolves after `ms`, at most one hour. Works on every Rusty version. |
 | `phoenix.onUnload(fn)` | - | all | Runs when the plugin is turned off, reloaded or removed. Stop loops and undo state here. |
-| `setTimeout`, `setInterval`, `clearTimeout`, `clearInterval` (globals) | - | all | Newer builds only (from the plugin-repos change). Each plugin's timers are its own and stop when it unloads; callbacks must be functions; intervals run at most every 10 ms. Prefer `phoenix.sleep`, which every version has. |
+| `setTimeout`, `setInterval`, `clearTimeout`, `clearInterval` (globals) | - | all | Browser-style timers. Each plugin's are its own and are cleared when it is turned off, reloaded or removed; one plugin can't clear another's. The callback must be a function (strings are never run), and intervals run at most every 10 ms. Builds older than the timers lack them: use `phoenix.sleep` to support those. |
 
 ```ts
 let running = true;
@@ -82,7 +82,7 @@ const rows = await phoenix.stores.sql<{ name: string }>(
 );
 ```
 
-Table and column layouts change with Discord builds: list them first with `select name from sqlite_master` in the debug shell.
+Table and column layouts change with Discord builds: list them first with `phoenix.stores.sql("select name from sqlite_master").then((r) => phoenix.log.info(JSON.stringify(r)))` in the Console prompt. Known tables and keys: `users` (`k` is the user id zero-padded to 20 digits), `members` (`<guild>:<user>`, both padded), `channels` (`<guild>:<channel>`, guild `0` for DMs), `messages` (`<channel>:<message>`), `guilds`, and `meta` (`me` is the signed-in user, `selected` the open channel). Values are JSON blobs: `json_extract(CAST(v AS TEXT), '$.username')`.
 
 ## Discord's API
 

@@ -24,6 +24,8 @@ Start with a script plugin unless you need Rust. Both install the same ways: fro
 | Write the plugin in Rust | [Component plugins](component-plugins.md) |
 | Publish it, or run your own repository | [Repositories and publishing](repositories.md) |
 | Bring a Valenced plugin over | [Porting from Valenced](porting-with-ai.md) |
+| Look up what a `@valenced/*` module, Design component, Flux event or store becomes | [Valenced migration reference](valenced-migration.md) (with three full worked ports) |
+| Add themes without a plugin | [Theme sources](themes.md#theme-sources) |
 | Have an AI model (any size) write a plugin | [Step by step for AI models](ai-step-by-step.md) |
 | Know what Rusty blocks | [Safety](safety.md) |
 

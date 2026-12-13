@@ -76,7 +76,7 @@ A switch or checkbox row calls `onChange` with its new state, and a radio row ca
 /** @jsxFrag phoenix.ui.Fragment */
 const { Stack, TableRowGroup, TableSwitchRow, TableRow, TableRadioGroup, TableRadioRow, Button } =
   phoenix.ui.components!;
-const { useState } = phoenix.ui;
+const useState = phoenix.ui.useState!;
 
 function Settings() {
   const [notify, setNotify] = useState(true);

@@ -12,7 +12,7 @@ One page to find the right part of the API. Every member, with signatures and ex
 | `phoenix.fonts`, `phoenix.themes`, `phoenix.spotify` | Desktop Phoenix only: installed fonts, `.theme.css` themes, Spotify tweaks. See [Themes](themes.md). | - |
 | `phoenix.themePacks` | Color themes and icon packs for the Themes screen. See [Theme plugins](themes.md). | - |
 | `phoenix.onUnload(fn)` | Runs when the plugin is turned off, reloaded or removed. | - |
-| `phoenix.sleep(ms)` | Waits, at most an hour. Works on every version; newer builds also have `setTimeout`. | - |
+| `phoenix.sleep(ms)` | Waits, at most an hour. Works on every version. `setTimeout` and `setInterval` exist too, per plugin. | - |
 | `phoenix.platform` | `android`, `ios`, `windows`, `linux` or `macos`. | - |
 | `phoenix.commands.register` | Slash commands. Return text to send it, or use `ctx.reply` to show text only to the user. | - |
 | `phoenix.ui` | Header and composer buttons, message accessories, member and channel decorations, menus and dialogs (`choose`), pages built from Discord's components (`openPage({ root })`, see [Pages](pages.md)), and `toast(text)`. The raw view tree needs `hooks`. | - |

@@ -95,25 +95,24 @@ Pick one:
 
 Turn the plugin on, then open **Settings > Rusty > Console** to read its log lines.
 
-## 5. The fast loop (Android)
+## 5. The edit loop
 
-Rusty's debug shell takes a new build of a plugin and reloads it in well under a second, without reinstalling anything.
+1. Change the code, then `npm run check` and `npm run build <name>`.
+2. Put the new `dist/<name>.js` on the phone and install it again (**Advanced > Install from file**). It replaces the installed copy and starts the new one.
+3. Read **Settings > Rusty > Console**. Its prompt runs JavaScript with every permission, which is the quickest way to try a call before you put it in a plugin (it shows an expression's value; log what a promise resolves to):
 
-1. On the phone: **Settings > Rusty > Developer Mode** on. It opens a debug shell on the phone's `127.0.0.1:4242`. Turn it off when you're done: anything on the phone's loopback can use it.
-2. With the phone on USB: `adb forward tcp:4242 tcp:4242`.
-3. After each change: `npm run reload hello-rusty`. It builds the plugin and sends it to `PUT /plugins/hello-rusty`.
+   ```js
+   phoenix.platform
+   Object.keys(phoenix.gateway).length
+   phoenix.stores.sql("select name from sqlite_master where type = 'table'").then((rows) => phoenix.log.info(JSON.stringify(rows)))
+   ```
 
-`npm run logs` prints the console (`GET /logs`). The same shell answers `POST /eval` with JavaScript to try a call before you put it in the plugin:
-
-```sh
-curl -s -X POST --data 'phoenix.platform' http://127.0.0.1:4242/eval
-```
-
-On iOS there is no `adb forward`: install from a file or a repository, and reload with **Settings > Rusty > Reload Plugins**.
+**Settings > Rusty > Reload Plugins** restarts every plugin without reinstalling. Rusty's phone builds no longer offer the old debug shell on `127.0.0.1:4242`. Desktop Phoenix still has it for development, see `scripts/dev.ps1` in the Rusty repository.
 
 ## Rules of the runtime
 
-- QuickJS runs plugins (ES2023). There is no DOM, no `window`, no `URLSearchParams`, and no Node APIs. Wait with `await phoenix.sleep(ms)`: it works on every Rusty version (`setTimeout`/`setInterval` arrive with newer builds, see the [API reference](api-reference.md#core)). Check a web global in the debug shell before you use it.
+- QuickJS runs plugins (ES2023). There is no DOM, no `window`, no Node APIs, and none of these web globals: `URLSearchParams`, `URL` parsing helpers beyond the language, `TextEncoder`/`TextDecoder`, `atob`/`btoa`, `structuredClone`, `crypto`. Check a global in the Console prompt before you use it.
+- Timers: `setTimeout`, `setInterval`, `clearTimeout` and `clearInterval` exist per plugin and are cleared when it unloads. `await phoenix.sleep(ms)` reads better in async code and also works on Rusty builds older than the timers.
 - `fetch` is `phoenix.fetch` and needs the `http` permission. Discord's API is `phoenix.discord` and needs `discord`.
 - Read settings when you need them (`settings.greeting`), never copy them at startup: the user can change them at any time.
 - Callbacks run off Discord's UI thread, so what you draw lands a moment after the screen it belongs to.
