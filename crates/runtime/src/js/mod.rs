@@ -8,6 +8,7 @@ pub mod messages;
 mod settings;
 mod source_error;
 mod storage;
+pub mod timers;
 
 use std::{
    borrow::Cow,
@@ -309,6 +310,8 @@ pub struct Registry<'js> {
    /// The plugin, resolve and reject of each promise a worker thread will
    /// settle, by id.
    pending:            RefCell<HashMap<u64, (String, Function<'js>, Function<'js>)>>,
+   /// `setTimeout` and `setInterval` timers waiting to fire, by id.
+   pub timers:         RefCell<HashMap<u64, timers::Timer<'js>>>,
    /// `phoenix.discord.onRequest` interceptors, by id.
    request_hooks:      RefCell<HashMap<u64, (String, Function<'js>)>>,
    /// `phoenix.discord.onResponse` interceptors, by id.
@@ -328,7 +331,8 @@ unsafe impl<'js> JsLifetime<'js> for Registry<'js> {
 }
 
 /// A plugin's source as the body of a function of its API object, named both
-/// `rusty` and `phoenix` (the name Sunbird's plugins use).
+/// `rusty` and `phoenix` (the name Sunbird's plugins use), and of its own
+/// timer functions ([`timers::PARAMS`]).
 ///
 /// The realm's `Function` constructor parses it as a function body, so the
 /// source cannot close the function early and declare script-level bindings
@@ -336,7 +340,7 @@ unsafe impl<'js> JsLifetime<'js> for Registry<'js> {
 pub fn compile<'js>(ctx: &Ctx<'js>, source: &str) -> rquickjs::Result<Function<'js>> {
    ctx.globals()
       .get::<_, Function<'js>>("Function")?
-      .call(("phoenix", "rusty", source))
+      .call((format!("phoenix, rusty, {}", timers::PARAMS), source))
 }
 
 #[expect(clippy::needless_pass_by_value, reason = "used as a map_err callback")]
@@ -538,7 +542,16 @@ impl Engine {
             self.with(|ctx| {
                let run = || -> rquickjs::Result<()> {
                   let phoenix = api(&ctx, name, &permissions)?;
-                  compile(&ctx, source)?.call((phoenix.clone(), phoenix))
+                  let (set_timeout, set_interval, clear_timeout, clear_interval) =
+                     timers::functions(&ctx, name)?;
+                  compile(&ctx, source)?.call((
+                     phoenix.clone(),
+                     phoenix,
+                     set_timeout,
+                     set_interval,
+                     clear_timeout,
+                     clear_interval,
+                  ))
                };
                run()
                   .catch(&ctx)
@@ -587,6 +600,7 @@ impl Engine {
             .pending
             .borrow_mut()
             .retain(|_, (plugin, ..)| plugin != name);
+         registry.timers.borrow_mut().retain(|_, timer| timer.plugin() != name);
          registry
             .request_hooks
             .borrow_mut()
@@ -945,6 +959,7 @@ fn registry<'js>(
       chosen: RefCell::default(),
       unloads: RefCell::default(),
       pending: RefCell::default(),
+      timers: RefCell::default(),
       request_hooks: RefCell::default(),
       response_hooks: RefCell::default(),
       gateway_send_hooks: RefCell::default(),

@@ -2039,3 +2039,19 @@ declare namespace Phoenix {
 }
 
 declare const phoenix: Phoenix.Api;
+
+/// Timers, as in browsers. Each plugin's are its own: they stop when it is turned off, reloaded or
+/// removed, and one plugin can't clear another's. The callback must be a function (strings are
+/// never run). Intervals run at most every 10 ms. Prefer `await phoenix.sleep(ms)` in async code.
+declare function setTimeout<A extends unknown[]>(
+  callback: (...args: A) => void,
+  ms?: number,
+  ...args: A
+): number;
+declare function setInterval<A extends unknown[]>(
+  callback: (...args: A) => void,
+  ms?: number,
+  ...args: A
+): number;
+declare function clearTimeout(id: number | undefined): void;
+declare function clearInterval(id: number | undefined): void;
