@@ -255,14 +255,32 @@ fn rewrite_spans(pack: &Pack, spans: &mut Vec<Value>, size: f64) -> bool {
    changed
 }
 
+/// Text views this gave spans in place of their text, so an update that sets
+/// plain text on one clears them again.
+static PICTURED: std::sync::Mutex<Option<std::collections::HashSet<i32>>> =
+   std::sync::Mutex::new(None);
+
 /// Swaps the emoji in `ops`' text for `pack`'s pictures. Whether anything
 /// changed.
+///
+/// A text view draws its `text` over its `spans` when it has both, so a view
+/// given spans loses its text. The chat's rows are recycled: an update that
+/// sets new text on a row this drew spans on clears them, or the row would
+/// keep the last message's pictures.
 pub fn apply(ops: &mut [Op], pack: &Pack) -> bool {
+   let mut guard = PICTURED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+   let pictured = guard.get_or_insert_with(Default::default);
    let mut changed = false;
    for op in ops {
-      let (text_view, props) = match op {
-         Op::Create { kind, props, .. } => (*kind == ViewKind::Text, props),
-         Op::Update { props, .. } => (false, props),
+      let (id, create, text_view, props) = match op {
+         Op::Create { id, kind, props } => (*id, true, *kind == ViewKind::Text, props),
+         Op::Update { id, props } => (*id, false, true, props),
+         Op::Delete { ids } => {
+            for id in ids.iter() {
+               pictured.remove(id);
+            }
+            continue;
+         },
          _ => continue,
       };
       let size = match get_prop(props, Prop::FONT_SIZE) {
@@ -274,19 +292,27 @@ pub fn apply(ops: &mut [Op], pack: &Pack) -> bool {
          changed |= rewrite_spans(pack, spans, size);
          continue;
       }
-      // A text view made with plain text and emoji takes spans in place of
-      // its text. Text boxes and updates keep theirs.
       if !text_view {
          continue;
       }
-      let text = props.iter().find_map(|(key, value)| {
-         match value {
-            Value::Str(text) if *key == Prop::TEXT && has_emoji(text) => Some(text.clone()),
-            _ => None,
+      let Some(at) = props.iter().position(|(key, _)| *key == Prop::TEXT) else {
+         continue;
+      };
+      let Value::Str(text) = &props[at].1 else {
+         continue;
+      };
+      if has_emoji(text) {
+         let spans = split_span(pack, text, size, &[]);
+         if create {
+            props.remove(at);
+         } else {
+            props[at].1 = Value::Null;
          }
-      });
-      if let Some(text) = text {
-         props.push((prop!("spans"), Value::Arr(split_span(pack, &text, size, &[]))));
+         props.push((prop!("spans"), Value::Arr(spans)));
+         pictured.insert(id);
+         changed = true;
+      } else if !create && pictured.remove(&id) {
+         props.push((prop!("spans"), Value::Null));
          changed = true;
       }
    }

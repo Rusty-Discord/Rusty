@@ -93,6 +93,39 @@ pub fn set_theme(frame: &[u8]) {
    }
 }
 
+/// `AppState.setTheme` with its colors in Rusty's theme, `None` to send it as
+/// it is. The palette Rusty's pages read stays Discord's: they are themed like
+/// any other batch.
+pub fn themed_call(frame: &[u8]) -> Option<Vec<u8>> {
+   if !crate::theming::active() {
+      return None;
+   }
+   let table = host::table()?;
+   let keys = [
+      Field::Surface,
+      Field::Text,
+      Field::TextDefault,
+      Field::TextMuted,
+      Field::Ripple,
+   ]
+   .into_iter()
+   .filter_map(|field| table.key(field))
+   .collect::<Vec<_>>();
+   let mut call = HostCall::decode(frame).ok()?;
+   if !crate::theming::recolor_host_theme(&mut call.args, &keys) {
+      return None;
+   }
+   // `encode` zeroes the call number, which the original header carries.
+   let mut themed = call.encode();
+   let head = frame.get(..CALL_HEAD)?;
+   themed.get_mut(..CALL_HEAD)?.copy_from_slice(head);
+   Some(themed)
+}
+
+/// A call frame's kind, module, method and call number, before its args'
+/// length.
+const CALL_HEAD: usize = 12;
+
 /// Whether the settings pages need drawing again: the palette changed, or,
 /// without one, Phoenix's settings text flipped between light and dark.
 pub fn observe(ops: &[Op]) -> bool {

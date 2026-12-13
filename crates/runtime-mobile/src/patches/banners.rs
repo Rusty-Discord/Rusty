@@ -13,10 +13,13 @@ use std::{
 };
 
 use phoenix_ui_mobile::{
+   Node,
    Op,
    Prop,
    ViewKind,
+   motion,
    prop,
+   templates,
 };
 use phoenix_wire::Value;
 
@@ -221,6 +224,8 @@ impl Patches {
                _ => None,
             }
          })
+         // A toast already fading out finishes on its own.
+         .filter(|id| !self.toasts.get(id).is_some_and(|toast| toast.leaving))
          .collect::<Vec<_>>();
       for old_id in existing {
          let (close_ops, _) = self.close_banner(old_id);
@@ -237,11 +242,18 @@ impl Patches {
          .unwrap_or_else(|| "res://ic_mana_puzzle_piece_plus".to_owned());
       let accent = spec.accent.unwrap_or(0xFF58_65F2);
 
-      let banner = if spec.toast {
-         toast_view(spec.title, icon_uri)
-      } else {
-         banner_view(id, announce, spec.title, spec.body, icon_uri, accent)
-      };
+      if spec.toast {
+         out.extend(self.open_toast(id, root, &spec.title, icon_uri));
+         if spec.duration_ms > 0 {
+            let dur = Duration::from_millis(spec.duration_ms);
+            thread::spawn(move || {
+               thread::sleep(dur);
+               queue(Job::DismissBanner(id));
+            });
+         }
+         return out;
+      }
+      let banner = banner_view(id, announce, spec.title, spec.body, icon_uri, accent);
 
       let mut all = Vec::new();
       let banner_root = self.emit(banner, None, &mut out, &mut all);
@@ -269,7 +281,114 @@ impl Patches {
       out
    }
 
+   /// Draws Discord's own toast, as captured, on fresh motion slots, and runs
+   /// its enter motion.
+   fn open_toast(&mut self, id: u32, root: i32, text: &str, icon_uri: String) -> Vec<Op> {
+      let native = &templates().native.toast;
+      let count = i32::try_from(native.slots.len()).unwrap_or(0);
+      let first = motion::fresh_slots(count);
+      let remap = native.slots.iter().copied().zip(first..).collect::<Vec<_>>();
+      let mut out = Vec::new();
+      let mut all = Vec::new();
+      let mut seen = Vec::new();
+      let draft = toast_draft(&native.node, &remap, text, &icon_uri);
+      let banner = self.emit_seen(draft, None, &mut out, &mut all, &mut seen);
+      // Each view's portal is keyed by its own id, which the capture has as
+      // its own.
+      for op in &mut out {
+         let Op::Create { id: made, props, .. } = op else {
+            continue;
+         };
+         let Some(&(src, _)) = seen.iter().find(|(_, seen_id)| *seen_id == *made) else {
+            continue;
+         };
+         let Ok(src) = i32::try_from(src) else {
+            continue;
+         };
+         for (_, value) in props.iter_mut() {
+            rebind(value, &[(PORTAL | src, PORTAL | *made)]);
+         }
+      }
+      // The banner holds only the card, so everything else is the card's.
+      let card_ids = all.iter().copied().filter(|made| *made != banner).collect();
+      self.slots.push(Slot {
+         kind: SlotKind::Banner(id),
+         anchor: root,
+         parent: root,
+         before: Before::End,
+         place: Place::Screen,
+         roots: vec![banner],
+         all,
+      });
+      self.banner_actions.insert(id, BannerAction::None);
+      self.toasts.insert(id, Toast {
+         banner,
+         card: card_ids,
+         slots: (first..first + count).collect(),
+         leaving: false,
+      });
+      out.push(Op::Children {
+         id:  root,
+         ids: self.merged(root),
+      });
+      let mut enter = native.enter.clone();
+      for word in &mut enter {
+         *word = remap
+            .iter()
+            .find(|&&(from, _)| from == *word)
+            .map_or(*word, |&(_, to)| to);
+      }
+      out.push(Op::Motion { words: enter });
+      out
+   }
+
+   /// Starts a toast's exit the way Discord does: the card goes first and
+   /// the host fades it out on its slots, and the banner holding it goes
+   /// once that ran. `None` for a banner that is no toast or already left.
+   fn leave_toast(&mut self, id: u32) -> Option<Vec<Op>> {
+      let toast = self.toasts.get_mut(&id)?;
+      if toast.leaving {
+         return None;
+      }
+      toast.leaving = true;
+      let (banner, card) = (toast.banner, std::mem::take(&mut toast.card));
+      if let Some(slot) = self
+         .slots
+         .iter_mut()
+         .find(|slot| slot.kind == SlotKind::Banner(id))
+      {
+         slot.all.retain(|made| !card.contains(made));
+      }
+      self.forget_ids(&card);
+      thread::spawn(move || {
+         thread::sleep(TOAST_EXIT);
+         queue(Job::DismissBanner(id));
+      });
+      Some(vec![
+         Op::Children {
+            id:  banner,
+            ids: Vec::new(),
+         },
+         Op::Delete { ids: card },
+      ])
+   }
+
    fn close_banner(&mut self, id: u32) -> (Vec<Op>, bool) {
+      if let Some(ops) = self.leave_toast(id) {
+         return (ops, false);
+      }
+      // Discord frees a toast's slots once it is gone.
+      let freed = self.toasts.remove(&id).map(|toast| {
+         Op::Motion {
+            words: toast.slots.iter().flat_map(|&slot| [RELEASE, slot]).collect(),
+         }
+      });
+      let (mut ops, had_js) = self.close_banner_now(id);
+      ops.extend(freed);
+      (ops, had_js)
+   }
+
+   fn close_banner_now(&mut self, id: u32) -> (Vec<Op>, bool) {
       let mut had_js = false;
       self.banner_queue.pending.retain(|spec| {
          if spec.id == id {
@@ -387,102 +506,85 @@ fn banner_view(
    }
 }
 
-fn draft(kind: ViewKind, props: Vec<(Prop, Value)>, kids: Vec<Draft>) -> Draft {
-   Draft {
-      kind,
-      props,
-      kids,
-      press: None,
-      src: None,
+/// A toast on screen.
+pub struct Toast {
+   banner:  i32,
+   /// The card and the views in it, deleted first so the host runs its exit.
+   card:    Vec<i32>,
+   slots:   Vec<i32>,
+   leaving: bool,
+}
+
+const TOAST_ICON: u32 = 2535;
+const TOAST_TEXT: u32 = 2536;
+/// How long Discord's toast takes to fade out before its banner goes.
+const TOAST_EXIT: Duration = Duration::from_millis(450);
+/// The motion command Discord sends for a toast's slots once it is gone.
+const RELEASE: i32 = 9;
+/// Phoenix keys a view's portal by its id over this bit.
+const PORTAL: i32 = 0x7000_0000;
+
+/// `value` with the slot or portal words in `remap` replaced.
+fn rebind(value: &mut Value, remap: &[(i32, i32)]) {
+   let swap = |word: i32| {
+      remap
+         .iter()
+         .find(|(from, _)| *from == word)
+         .map_or(word, |&(_, to)| to)
+   };
+   match value {
+      Value::Words(words) => {
+         for word in words {
+            *word = swap(*word);
+         }
+      },
+      Value::Arr(items) => {
+         for item in items {
+            match item {
+               Value::I32(word) => *word = swap(*word),
+               Value::I64(word) => {
+                  if let Ok(small) = i32::try_from(*word) {
+                     *word = i64::from(swap(small));
+                  }
+               },
+               _ => {},
+            }
+         }
+      },
+      _ => {},
    }
 }
 
-/// Discord's own toast, as captured from Phoenix iOS: a centered card up to
-/// 280 wide with a hairline border and a soft shadow, an 18 pt icon and the
-/// text.
-fn toast_view(text: String, icon_uri: String) -> Draft {
-   let shadow = Value::Obj(vec![
-      (Prop::COLOR.key(), Value::I64(0xFF00_0000)),
-      (prop!("opacity").key(), Value::F64(0.239_215_686_917_305)),
-      (Prop::RADIUS.key(), Value::F64(24.0)),
-      (prop!("offsetX").key(), Value::F64(0.0)),
-      (prop!("offsetY").key(), Value::F64(12.0)),
-      (prop!("elevation").key(), Value::F64(20.0)),
-      (prop!("elevationColor").key(), Value::I64(0xFF00_0000)),
-   ]);
-   let border = draft(
-      ViewKind::Stack,
-      vec![
-         (Prop::PADDING, Value::Rect([1.0, 1.0, 1.0, 1.0])),
-         (prop!("absolute"), Value::Bool(true)),
-         (prop!("paddingBox"), Value::Bool(true)),
-         (prop!("width"), Value::Str("fill".to_owned())),
-         (Prop::HEIGHT, Value::Str("fill".to_owned())),
-         (Prop::RADIUS, Value::F64(12.0)),
-         (prop!("borderColor"), Value::I64(865_572_767)),
-         (prop!("borderWidth"), Value::F64(1.0)),
-      ],
-      Vec::new(),
-   );
-   let icon = draft(
-      ViewKind::Image,
-      vec![
-         (Prop::URI, Value::Str(icon_uri)),
-         (prop!("width"), Value::F64(18.0)),
-         (Prop::HEIGHT, Value::F64(18.0)),
-         (Prop::TINT, Value::I64(4_293_914_609)),
-      ],
-      Vec::new(),
-   );
-   let label = draft(
-      ViewKind::Text,
-      vec![
-         (Prop::TEXT, Value::Str(text.clone())),
-         (Prop::COLOR, Value::I64(4_294_704_123)),
-         (Prop::FONT_SIZE, Value::F64(16.0)),
-         (prop!("fontWeight"), Value::I32(400)),
-         (Prop::LINE_HEIGHT, Value::F64(20.0)),
-         (prop!("lineHeightExact"), Value::Bool(true)),
-         (prop!("maxLines"), Value::I32(2)),
-         (prop!("shrink"), Value::Bool(true)),
-      ],
-      Vec::new(),
-   );
-   let content = draft(
-      ViewKind::View,
-      vec![
-         (prop!("direction"), Value::Str("row".to_owned())),
-         (Prop::PADDING, Value::Rect([12.0, 12.0, 12.0, 12.0])),
-         (Prop::GAP, Value::F64(8.0)),
-         (prop!("align"), Value::Str("center".to_owned())),
-         (prop!("justify"), Value::Str("center".to_owned())),
-         (prop!("accessibilityHidden"), Value::Bool(true)),
-      ],
-      vec![icon, label],
-   );
-   let card = draft(
-      ViewKind::Stack,
-      vec![
-         (prop!("maxWidth"), Value::F64(280.0)),
-         (BACKGROUND, Value::I64(4_281_085_234)),
-         (Prop::RADIUS, Value::F64(12.0)),
-         (prop!("shadow"), shadow),
-      ],
-      vec![border, content],
-   );
-   draft(
-      ViewKind::Banner,
-      vec![
-         (prop!("direction"), Value::Str("column".to_owned())),
-         (Prop::PADDING, Value::Rect([8.0, 8.0, 8.0, 0.0])),
-         (prop!("width"), Value::Str("fill".to_owned())),
-         (prop!("align"), Value::Str("center".to_owned())),
-         (prop!("passthrough"), Value::Bool(true)),
-         (prop!("announce"), Value::Str(text)),
-         (prop!("announcePolite"), Value::Bool(true)),
-      ],
-      vec![card],
-   )
+/// Discord's toast as captured ("Username Copied"), saying `text` with
+/// `icon_uri` before it, its slots rebound by `remap`.
+fn toast_draft(node: &Node, remap: &[(i32, i32)], text: &str, icon_uri: &str) -> Draft {
+   let mut props = node.props.clone();
+   for (_, value) in &mut props {
+      rebind(value, remap);
+   }
+   let mut set = |key: Prop, value: Value| {
+      match props.iter_mut().find(|(existing, _)| *existing == key) {
+         Some((_, old)) => *old = value,
+         None => props.push((key, value)),
+      }
+   };
+   match node.src {
+      Some(TOAST_TEXT) => set(Prop::TEXT, Value::Str(text.to_owned())),
+      Some(TOAST_ICON) => set(Prop::URI, Value::Str(icon_uri.to_owned())),
+      _ if node.kind == ViewKind::Banner => set(prop!("announce"), Value::Str(text.to_owned())),
+      _ => {},
+   }
+   Draft {
+      kind: node.kind.clone(),
+      props,
+      kids: node
+         .kids
+         .iter()
+         .map(|kid| toast_draft(kid, remap, text, icon_uri))
+         .collect(),
+      press: None,
+      src: node.src,
+   }
 }
 
 fn banner_badge(icon_uri: String, accent: i64) -> Draft {

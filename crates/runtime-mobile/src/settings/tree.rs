@@ -9,6 +9,7 @@ use phoenix_ui_mobile::{
    Props,
    ViewKind,
    motion::{
+      self,
       Spring,
       Worklet,
    },
@@ -151,7 +152,6 @@ pub fn span(piece: &str, color: i64) -> Value {
 
 /// Motion slots for animated nodes, reused once a node is deleted.
 pub struct SlotPool {
-   pub next:  i32,
    pub free:  Vec<(i32, i32)>,
    pub owned: HashMap<i32, (i32, i32)>,
    /// Nodes running Discord's own programs. The host still runs a deleted
@@ -174,20 +174,12 @@ impl SlotPool {
       if let Some(at) = self.free.iter().position(|&(_, size)| size == count) {
          (self.free.swap_remove(at).0, true)
       } else {
-         self.next -= count;
-         (self.next, false)
+         (motion::fresh_slots(count), false)
       }
    }
 
    pub fn own(&mut self, node: i32, first: i32, count: i32) {
       self.owned.insert(node, (first, count));
-   }
-
-   /// `count` slots no node used before, for a captured program, and owned
-   /// by `node` once it has an id ([`Self::own_once`]).
-   pub fn fresh(&mut self, count: i32) -> i32 {
-      self.next -= count;
-      self.next
    }
 
    /// Like [`Self::own`], for slots that never return to the pool.

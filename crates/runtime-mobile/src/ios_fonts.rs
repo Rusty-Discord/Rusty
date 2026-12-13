@@ -312,7 +312,12 @@ pub fn import(owner: &str) -> Result<bool, String> {
    let Some((name, bytes)) = crate::picker::pick_file()? else {
       return Ok(false);
    };
-   let extension = Path::new(&name)
+   import_bytes(owner, &name, bytes)
+}
+
+/// Saves `bytes`, a font file named `name`, as `owner`'s imported font.
+pub fn import_bytes(owner: &str, name: &str, bytes: Vec<u8>) -> Result<bool, String> {
+   let extension = Path::new(name)
       .extension()
       .and_then(|value| value.to_str());
    if !extension

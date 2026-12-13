@@ -88,6 +88,24 @@ fn submit(field: Field) {
             },
          }
       },
+      Field::ThemeSource if !input.is_empty() => {
+         match crate::theming::add_theme_source(input) {
+            Ok((name, count)) => toast(&format!("Added {name}: {count} themes")),
+            Err(err) => {
+               toast(&format!("Couldn't add the theme source: {err}"));
+               settings().drafts.insert(field, draft);
+            },
+         }
+      },
+      Field::FontUrl if !input.is_empty() => {
+         match install_font(input) {
+            Ok(()) => toast("Installed the font"),
+            Err(err) => {
+               toast(&format!("Couldn't install the font: {err}"));
+               settings().drafts.insert(field, draft);
+            },
+         }
+      },
       Field::AddRepo if !input.is_empty() => {
          match repos::add(input) {
             Ok(url) => toast(&format!("Added {}", repos::label(&url))),
@@ -133,6 +151,8 @@ fn submit(field: Field) {
       | Field::SearchPlugins
       | Field::SearchBrowse
       | Field::IconPack
+      | Field::FontUrl
+      | Field::ThemeSource
       | Field::Code(_) => {},
    }
 }
@@ -200,7 +220,12 @@ fn press(pressed: Press) {
       },
       // A second tap lands after the first closed the dialog: running the
       // install again over the one in flight froze Discord.
-      Press::Confirm(overlay) if settings().overlay == Some(overlay) => confirm(overlay),
+      Press::Confirm(overlay) if settings().overlay == Some(overlay) => {
+         // The dialog leaves first, the way Cancel closes it, so its exit runs
+         // while the install downloads instead of it vanishing afterwards.
+         super::close_overlay_now();
+         confirm(overlay);
+      },
       Press::Confirm(_) => {},
       Press::AddRepo => submit(Field::AddRepo),
       Press::RestoreRepo => restore_repo(),
@@ -346,6 +371,12 @@ fn press(pressed: Press) {
       },
       Press::PickFont(face) => pick_font(face),
       Press::ImportFont => import_font(),
+      Press::AddFont => submit(Field::FontUrl),
+      Press::AddThemeSource => submit(Field::ThemeSource),
+      Press::RemoveThemeSource(index) => {
+         crate::theming::remove_theme_source(index);
+         toast("Removed the theme source");
+      },
       Press::CopyCaptures => {
          match crate::capture::next_part() {
             None => toast("Nothing captured yet"),
@@ -378,8 +409,14 @@ fn press(pressed: Press) {
       Press::ToggleStaff => {
          phoenix_runtime::set_staff_enabled(!phoenix_runtime::staff_enabled());
       },
-      Press::ToggleRemoteShell => {
-         phoenix_runtime::set_remote_shell_enabled(!phoenix_runtime::remote_shell_enabled());
+      Press::ToggleBugReports => {
+         let on = !crate::bug_reports::enabled();
+         crate::bug_reports::set_enabled(on);
+         toast(if on {
+            "Bug reports turn on after a relaunch"
+         } else {
+            "Bug reports turn off after a relaunch"
+         });
       },
       Press::OpenInstall | Press::OpenInstallThemes => repos::fetch_all(false),
       Press::ToggleTelemetry => {
@@ -641,6 +678,26 @@ fn pick_ref(index: usize, at: u16, channel: bool) {
       Ok((done, label)) => installed(Ok(done), &label),
       Err(err) => installed(Err(err), &name),
    }
+}
+
+/// Downloads the font at `url`, a TTF or OTF file, and uses it as the
+/// imported font. Call it off Discord's UI thread.
+fn install_font(url: &str) -> Result<(), String> {
+   if !url.starts_with("https://") {
+      return Err("give an https:// link to a .ttf or .otf file".to_owned());
+   }
+   let bytes = phoenix_runtime::fetch::get(url).map_err(|err| err.to_string())?;
+   // Links to fonts often carry no extension (Google Fonts' don't), so the
+   // file's own header names its kind; the import still checks it.
+   let name = if bytes.starts_with(b"OTTO") { "font.otf" } else { "font.ttf" };
+   #[cfg(target_os = "android")]
+   let saved = crate::fonts::import_bytes("rusty", name, bytes)?;
+   #[cfg(target_os = "ios")]
+   let saved = crate::ios_fonts::import_bytes("rusty", name, bytes)?;
+   if saved {
+      pick_font(2);
+   }
+   Ok(())
 }
 
 /// Adds Sunbird Plugins back, which every install starts with.
