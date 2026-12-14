@@ -2956,8 +2956,9 @@ fn define_settings() {
          select(
             "messageStyle",
             "Deleted and edited messages",
-            "Highlight: colored text and a note under the message. Box: colored text without the \
-             note. Text only: only the colored text.",
+            "Highlight: colored text, a colored box and line, and a note under the message \
+             (Discord's AutoMod style). Box: colored text with your highlight colors as box and \
+             line, without the note. Text only: only the colored text, no box and no note.",
             MessageStyle::choices(),
             "highlight",
          ),
@@ -2974,16 +2975,29 @@ fn define_settings() {
          switch(
             "showTag",
             "Show a tag next to the name",
-            Some("DELETED or EDITED next to the message time"),
+            Some("\"Deleted\" or \"Edited\", in the highlight color."),
             false,
          ),
-         switch("retainDeleted", "Keep deleted messages visible", None, true),
-         switch("fillDeletedReplies", "Show deleted messages in replies", None, true),
+         switch(
+            "retainDeleted",
+            "Keep deleted messages visible",
+            Some(
+               "Deleted messages stay in the chat, marked as deleted. Off: they disappear as \
+                usual and stay only in the history.",
+            ),
+            true,
+         ),
+         switch(
+            "fillDeletedReplies",
+            "Show deleted messages in replies",
+            Some("Instead of \"Original message was deleted\", when the message is in the log."),
+            true,
+         ),
          switch("showInlineEdits", "Show previous versions in chat", None, true),
          switch(
             "colorDeletedUsername",
             "Color deleted usernames",
-            Some("Phoenix colors the name and the text of a deleted message together"),
+            Some("The name of a deleted message's author in the username color."),
             true,
          ),
          switch(
@@ -3004,18 +3018,31 @@ fn define_settings() {
          ),
       ]),
       heading("Filters", vec![
-         switch("onlySelectedServers", "Ignore all servers except…", None, false),
+         switch(
+            "onlySelectedServers",
+            "Ignore all servers except…",
+            Some(
+               "Log messages only from the servers you pick. Keeps the cache from filling up \
+                with servers you rarely open.",
+            ),
+            false,
+         ),
          button(
             "chooseServers",
             "Choose servers to log",
             Some("Used while Ignore all servers except… is on"),
             "Filter",
          ),
-         switch("keepDMs", "Log DMs and group DMs", None, true),
+         switch(
+            "keepDMs",
+            "Log DMs and group DMs",
+            Some("Direct messages are not affected by the server selection."),
+            true,
+         ),
          button(
             "ignoredList",
             "Ignored users, DMs and channels",
-            Some("Tap an item to stop ignoring it"),
+            Some("Ignored users are skipped in every chat. Tap an item to stop ignoring it."),
             "UserWarning",
          ),
          text(
@@ -3035,17 +3062,25 @@ fn define_settings() {
          ),
       ]),
       heading("Local storage", vec![
-         switch("persist", "Save history across restarts", None, true),
+         switch(
+            "persist",
+            "Save history across restarts",
+            Some("Keep logged edits and deletions after restarting Discord."),
+            true,
+         ),
          switch(
             "rememberReceived",
             "Remember new messages",
-            Some("Messages received before a restart can still be logged when edited or deleted"),
+            Some(
+               "Keep received messages after a restart so later edits and deletions are still \
+                recognized.",
+            ),
             true,
          ),
          button(
             "clearEverything",
             "Clear everything",
-            Some("The history and the cached messages on this device"),
+            Some("The history and the cached messages on this device."),
             "Trash",
          ),
          select(
