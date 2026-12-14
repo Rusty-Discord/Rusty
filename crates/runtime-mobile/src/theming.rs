@@ -131,10 +131,12 @@ const SETTLE: std::time::Duration = std::time::Duration::from_secs(10);
 /// Ends the start's grace for theme plugins, after which a picked theme
 /// whose plugin didn't register falls back to Discord's colors.
 pub fn settle_later() {
+   watch_theme_plugins();
    std::thread::spawn(|| {
       std::thread::sleep(SETTLE);
       SETTLED.store(true, Ordering::Release);
       *CACHE.lock().unwrap_or_else(PoisonError::into_inner) = None;
+      crate::themes::repaint();
       let id = with_config(|config| config.colors.clone());
       if !id.is_empty() && colors().id != id {
          log::warn!("themes: the color theme {id} is gone (its plugin is off or removed)");
@@ -244,24 +246,41 @@ pub fn add_emoji_pack(input: &str) -> Result<String, String> {
       }
    } else {
       let body = phoenix_runtime::fetch::get(input).map_err(|err| err.to_string())?;
-      if body.len() > PACK_LIMIT {
-         return Err("the file is too large".to_owned());
-      }
-      let file = serde_json::from_slice::<EmojiPackFile>(&body)
-         .map_err(|err| format!("not an emoji pack: {err}"))?;
-      if !file.url.starts_with("https://") || !file.url.contains("{}") {
-         return Err("its url must be an https:// link with {} for the file name".to_owned());
-      }
-      let naming = file.naming.unwrap_or_else(|| guess_naming(&file.url).to_owned());
-      if !["twemoji", "unified", "noto", "openmoji"].contains(&naming.as_str()) {
-         return Err("naming is twemoji, unified, noto or openmoji".to_owned());
-      }
-      AddedEmojiPack {
-         name: file.name,
-         url: file.url,
-         naming,
-      }
+      emoji_pack_file(&body)?
    };
+   add_emoji(pack)
+}
+
+/// The emoji pack a JSON file describes: `name`, `url` with `{}` for each
+/// picture's file name, and an optional `naming`.
+fn emoji_pack_file(body: &[u8]) -> Result<AddedEmojiPack, String> {
+   if body.len() > PACK_LIMIT {
+      return Err("the file is too large".to_owned());
+   }
+   let file = serde_json::from_slice::<EmojiPackFile>(body)
+      .map_err(|err| format!("not an emoji pack: {err}"))?;
+   if !file.url.starts_with("https://") || !file.url.contains("{}") {
+      return Err("its url must be an https:// link with {} for the file name".to_owned());
+   }
+   let naming = file.naming.unwrap_or_else(|| guess_naming(&file.url).to_owned());
+   if !["twemoji", "unified", "noto", "openmoji"].contains(&naming.as_str()) {
+      return Err("naming is twemoji, unified, noto or openmoji".to_owned());
+   }
+   Ok(AddedEmojiPack {
+      name: file.name,
+      url: file.url,
+      naming,
+   })
+}
+
+/// Adds the emoji pack in a picked JSON file, as [`add_emoji_pack`] does a
+/// link's. Call it off Discord's UI thread.
+pub fn import_emoji_pack(body: &[u8]) -> Result<String, String> {
+   add_emoji(emoji_pack_file(body)?)
+}
+
+/// Checks `pack` serves a picture of 😀, then adds and picks it.
+fn add_emoji(pack: AddedEmojiPack) -> Result<String, String> {
    let sample = crate::emoji_packs::Pack {
       url:    pack.url.clone(),
       naming: naming(&pack.naming),
@@ -434,6 +453,7 @@ fn changed() {
       );
    });
    *CACHE.lock().unwrap_or_else(PoisonError::into_inner) = None;
+   crate::themes::repaint();
    phoenix_runtime::refresh_settings();
 }
 
@@ -620,11 +640,22 @@ pub fn add_icon_pack(url: &str) -> Result<String, String> {
       return Err("give an https:// link to an icon pack".to_owned());
    }
    let body = phoenix_runtime::fetch::get(url).map_err(|err| err.to_string())?;
+   icon_pack_from(url, &body)
+}
+
+/// Adds the icon pack in a picked JSON file, as [`add_icon_pack`] does a
+/// link's.
+pub fn import_icon_pack(file: &str, body: &[u8]) -> Result<String, String> {
+   icon_pack_from(&format!("file:{file}"), body)
+}
+
+/// Adds and picks the icon pack in `body`, known by `url`.
+fn icon_pack_from(url: &str, body: &[u8]) -> Result<String, String> {
    if body.len() > PACK_LIMIT {
       return Err("the icon pack is too large".to_owned());
    }
    let file =
-      serde_json::from_slice::<PackFile>(&body).map_err(|err| format!("not an icon pack: {err}"))?;
+      serde_json::from_slice::<PackFile>(body).map_err(|err| format!("not an icon pack: {err}"))?;
    let icons = file
       .icons
       .into_iter()
@@ -883,6 +914,7 @@ pub fn apply(ops: &mut [Op]) -> bool {
       return false;
    }
    let theme = colors();
+   let batches = recolors(theme);
    let (pack, plugin_pack) = with_config(|config| {
       (
          config
@@ -920,7 +952,7 @@ pub fn apply(ops: &mut [Op]) -> bool {
                *uri = image.clone();
                changed = true;
             }
-         } else if theme.tint.is_some() || theme.accent.is_some() {
+         } else if batches {
             changed |= if let Value::Words(words) = value {
                recolor_program(theme, words, cache)
             } else if is_color(key.key()) {
@@ -939,8 +971,40 @@ pub fn apply(ops: &mut [Op]) -> bool {
 }
 
 /// Whether the picked theme changes colors at all.
-fn recolors(theme: &ColorTheme) -> bool {
+fn changes_colors(theme: &ColorTheme) -> bool {
    active() && (theme.tint.is_some() || theme.accent.is_some())
+}
+
+/// Whether the picked theme recolors each UI batch. Where Discord's color
+/// tables were found the theme is painted into them instead, once for every
+/// screen, so a batch keeps its colors: recoloring it too would apply the
+/// theme twice.
+fn recolors(theme: &ColorTheme) -> bool {
+   changes_colors(theme) && !crate::themes::supported()
+}
+
+/// `argb` as the picked color theme paints Discord's color tables.
+#[must_use]
+pub fn table_color(argb: u32) -> u32 {
+   let theme = colors();
+   if changes_colors(theme) { transform(theme, argb) } else { argb }
+}
+
+/// Repaints Discord's color tables whenever the theme plugins change what
+/// they provide, so a theme registered after start, or one whose plugin went
+/// away, reaches every screen.
+fn watch_theme_plugins() {
+   std::thread::spawn(|| {
+      let mut seen = phoenix_runtime::plugin_themes::generation();
+      loop {
+         std::thread::sleep(std::time::Duration::from_millis(750));
+         let now = phoenix_runtime::plugin_themes::generation();
+         if now != seen {
+            seen = now;
+            crate::themes::repaint();
+         }
+      }
+   });
 }
 
 /// `argb` in the picked theme, for colors Rusty hands Phoenix outside a UI

@@ -521,6 +521,9 @@ pub fn observe_request(
    body: &[u8],
 ) -> Observed {
    record_session(url, headers);
+   if signed_in() {
+      crate::telemetry::revoke_consents_later();
+   }
    let Some(path) = api_path(url) else {
       return Observed::Now(RequestAction::Pass);
    };

@@ -358,7 +358,23 @@ impl PluginInfo {
    /// are listed only under Themes > Manage theme plugins.
    #[must_use]
    pub fn is_theme(&self) -> bool {
-      self.header.theme || plugin_themes::is_theme_plugin(&self.name)
+      self.header.theme
+         || self.header.contains & plugin_themes::contents::THEMES != 0
+         || plugin_themes::is_theme_plugin(&self.name)
+   }
+
+   /// What it brings to Themes and whether it is also a plugin: its
+   /// `// @contains` and what it registers as it runs.
+   #[must_use]
+   pub fn contents(&self) -> u8 {
+      self.header.contains | plugin_themes::registered_contents(&self.name)
+   }
+
+   /// Whether the Plugins page lists it: every plugin that is not a theme,
+   /// and a theme marked `plugin` too.
+   #[must_use]
+   pub fn is_plugin(&self) -> bool {
+      !self.is_theme() || self.header.contains & plugin_themes::contents::PLUGIN != 0
    }
 }
 
@@ -394,6 +410,9 @@ pub struct Header {
    /// `// @restart`, for plugins whose switch and settings apply only after
    /// Discord restarts.
    pub restart:     bool,
+   /// `// @contains colors, emojis, plugin`: what it brings, as
+   /// [`plugin_themes::contents`] bits.
+   pub contains:    u8,
 }
 
 impl Header {
@@ -424,6 +443,7 @@ impl From<&str> for Header {
             "min-sunbird" => header.min_sunbird = Some(value.to_owned()),
             "type" => header.theme = value.eq_ignore_ascii_case("theme"),
             "restart" => header.restart = value != "false",
+            "contains" => header.contains = plugin_themes::contents::parse(value.split(',')),
             _ => {},
          }
       }

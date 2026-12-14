@@ -29,11 +29,13 @@ use phoenix_themes::{
    ThemeSpec,
    load_active_spec,
    load_config,
+   color::Color,
    mobile::{
       Base,
       Painted,
       Rgba,
       from_rgba,
+      to_rgba,
    },
 };
 use phoenix_wire::{
@@ -58,6 +60,40 @@ static TABLES: OnceLock<Result<Tables, Off>> = OnceLock::new();
 /// What the theme showing painted.
 static PAINTED: Mutex<Option<Painted>> = Mutex::new(None);
 
+/// The layers painted last, so Rusty's color theme can repaint over them.
+static LAYERS: Mutex<Vec<ThemeSpec>> = Mutex::new(Vec::new());
+
+/// `painted` with Rusty's color theme over it: every slot through
+/// [`crate::theming::table_color`], so the whole app takes the theme from its
+/// first frame, wherever Discord draws a color from.
+fn with_rusty_colors(mut painted: Painted) -> Painted {
+   for table in &mut painted.tables {
+      for slot in table.iter_mut() {
+         let color = from_rgba(*slot);
+         let argb = u32::from(color.a) << 24
+            | u32::from(color.r) << 16
+            | u32::from(color.g) << 8
+            | u32::from(color.b);
+         let themed = crate::theming::table_color(argb);
+         if themed != argb {
+            let [a, r, g, b] = themed.to_be_bytes();
+            *slot = to_rgba(Color::rgba(r, g, b, a));
+         }
+      }
+   }
+   painted
+}
+
+/// Paints the tables again over the last layers, for a new pick of Rusty's
+/// color theme or a theme plugin that registered or went away. Live where
+/// Phoenix redraws.
+pub fn repaint() {
+   let layers = LAYERS.lock().unwrap_or_else(PoisonError::into_inner).clone();
+   if let Err(off) = show(&layers) {
+      log::debug!("themes: no repaint, {off}");
+   }
+}
+
 pub fn themes_dir(home: &Path) -> PathBuf {
    home.join("themes")
 }
@@ -75,7 +111,8 @@ pub fn start(image: &'static Image<'static>, home: &Path) {
    let located = began.elapsed();
    let result = found.and_then(|tables| {
       let spec = load_active_spec(&themes_dir(home), &load_config(&config_path(home)));
-      let painted = tables.map.paint(spec.as_slice());
+      spec.as_slice().clone_into(&mut LAYERS.lock().unwrap_or_else(PoisonError::into_inner));
+      let painted = with_rusty_colors(tables.map.paint(spec.as_slice()));
       // SAFETY: the pointer words still hold the const tables, so nothing
       // reads the buffers yet.
       unsafe { tables.write(&painted.tables) };
@@ -107,7 +144,8 @@ fn ready() -> Result<&'static Tables, Off> {
 /// Paints `layers` over stock and shows them, live where Phoenix redraws.
 pub fn show(layers: &[ThemeSpec]) -> Result<(), Off> {
    let tables = ready()?;
-   let painted = tables.map.paint(layers);
+   layers.clone_into(&mut LAYERS.lock().unwrap_or_else(PoisonError::into_inner));
+   let painted = with_rusty_colors(tables.map.paint(layers));
    let shown = painted.tables.clone();
    *PAINTED.lock().unwrap_or_else(PoisonError::into_inner) = Some(painted);
    live::show(shown);

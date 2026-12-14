@@ -17,6 +17,7 @@ mod plugin;
 mod render;
 mod rows;
 pub mod theme;
+pub use rows::is_radius;
 mod tree;
 
 use std::{
@@ -75,7 +76,7 @@ const TITLE: &str = "Rusty";
 // PhoenixFatClient's `rn_shared_images.txt`, which lacks most `ic_mana_*`
 // variants Android ships.
 const ICON_PLUGIN: &str = "res://ic_mana_puzzle_piece";
-const ICON_CHECK: &str = "res://ic_mana_checkmark_large";
+pub const ICON_CHECK: &str = "res://ic_mana_checkmark_large";
 const ICON_RELOAD: &str = "res://ic_mana_refresh";
 const ICON_CONSOLE: &str = "res://ic_mana_slash_box";
 const ICON_FILE: &str = "res://ic_mana_file_up";
@@ -260,6 +261,10 @@ enum Press {
    /// Android's UI font: 0 Discord's, 1 the system's, 2 the imported one.
    PickFont(u8),
    ImportFont,
+   /// Adds an icon pack from a picked JSON file.
+   ImportIconPack,
+   /// Adds an emoji pack from a picked JSON file.
+   ImportEmojiPack,
    /// Installs the font linked in [`Field::FontUrl`].
    AddFont,
    ResetThemes,

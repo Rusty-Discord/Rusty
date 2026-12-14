@@ -423,7 +423,7 @@ pub fn draft(page: u32, node: &PageNode) -> Draft {
       },
       PageKind::Toggle { label: text, on } => toggle(page, node.key, text, *on),
       PageKind::Group { title, description } => {
-         group(page, node, title.as_deref(), description.as_deref())
+         design_group(page, node, title.as_deref(), description.as_deref())
       },
       PageKind::TableRow {
          label: text,
@@ -743,7 +743,7 @@ fn square(draft: &mut Draft) {
 
 /// Discord's settings group: `title` over the children as rows with dividers
 /// between, and `description` under them.
-fn group(page: u32, node: &PageNode, title: Option<&str>, description: Option<&str>) -> Draft {
+fn design_group(page: u32, node: &PageNode, title: Option<&str>, description: Option<&str>) -> Draft {
    let layouts = templates();
    let mut section = Draft::from_node(&layouts.section);
    if let Some(title) = title.filter(|title| !title.is_empty()) {

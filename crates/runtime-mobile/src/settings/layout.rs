@@ -598,6 +598,7 @@ fn installed_card(index: usize, plugin: &PluginInfo) -> Tree {
       .map(|error| format!("Failed: {error}"))
       .or_else(|| plugin.header.description.clone())
       .unwrap_or_default();
+   let description = with_contents(description, plugin.contents());
    plugin_card(
       &display_name(&plugin.name),
       None,
@@ -606,6 +607,17 @@ fn installed_card(index: usize, plugin: &PluginInfo) -> Tree {
       trailing,
       Press::Show(Overlay::PluginOptions(index)),
    )
+}
+
+/// `description` with what a theme plugin brings under it, as its index or
+/// `// @contains` says, or as it registers.
+fn with_contents(description: String, contents: u8) -> String {
+   let names = phoenix_runtime::plugin_themes::contents::names(contents);
+   if names.is_empty() {
+      return description;
+   }
+   let line = format!("Contains: {}", names.join(", "));
+   if description.is_empty() { line } else { format!("{description}\n{line}") }
 }
 
 fn plugin_matches(plugin: &PluginInfo, filter: PluginFilter) -> bool {
@@ -754,7 +766,7 @@ pub fn plugins_sections(plugins: &[PluginInfo], filters: &Filters, search: &str)
       .iter()
       .enumerate()
       // Theme plugins live under Manage theme plugins, as on Valenced.
-      .filter(|(_, plugin)| !plugin.is_theme())
+      .filter(|(_, plugin)| plugin.is_plugin())
       .filter(|(_, plugin)| {
          let picked = &filters.plugins;
          let passes = picked.is_empty()
@@ -840,7 +852,8 @@ fn reload_banner() -> Option<Tree> {
 fn telemetry_card(filters: &Filters, search: &str) -> Option<Tree> {
    const NAME: &str = "Block Telemetry";
    const DESCRIPTION: &str = "Drops Discord's analytics events and client metrics (/science, \
-                              /metrics, /track) before they leave. Nothing else is touched.";
+                              /metrics, /track) and turns off the data use switches in Data & \
+                              Privacy.";
    let on = phoenix_runtime::telemetry::blocking();
    let passes = |filter: &PluginFilter| {
       match filter {
@@ -880,8 +893,10 @@ fn telemetry_sheet() -> Tree {
          column(4.0, vec![
             text_fill("Built into Rusty", 16.0, 500, Color::Muted.argb()),
             text_fill(
-               "Drops Discord's analytics events and client metrics before they leave. Everything \
-                else Discord sends goes out as usual.",
+               "Drops Discord's analytics events and client metrics before they leave, and turns \
+                off every switch in Data & Privacy that lets Discord use your data (improving \
+                Discord, personalization, sponsored content, third-party data). Everything else \
+                Discord sends goes out as usual.",
                16.0,
                500,
                Color::Text.argb(),
@@ -1013,7 +1028,7 @@ pub fn browse_sections(
       .filter(|(plugin, ..)| {
          kept.contains(&plugin.name) || !plugins.iter().any(|other| other.name == plugin.name)
       })
-      .filter(|(plugin, ..)| plugin.is_theme() == themes_only)
+      .filter(|(plugin, ..)| if themes_only { plugin.is_theme() } else { plugin.is_plugin() })
       .filter(|(plugin, listing, _)| {
          let hidden = matches!(listing, Listing::Repo(repo, _)
             if repos::list().get(*repo).is_some_and(|repo| filters.hidden_repos.contains(&repo.url)));
@@ -1083,7 +1098,7 @@ pub fn browse_sections(
          &display_name(&plugin.name),
          None,
          Some(repo.as_str()),
-         &listing_description(&plugin),
+         &with_contents(listing_description(&plugin), plugin.contents()),
          trailing,
          press,
       ));
@@ -2703,9 +2718,16 @@ pub fn theme_icons_sections(draft: &str) -> Vec<Tree> {
    if draft.trim().is_empty() {
       add.set(prop!("opacity"), Some(Value::F64(0.5)));
    }
-   // The packs to pick first, then the link that adds another.
+   // The packs to pick first, then the file or link that adds another.
    vec![
       section("Icon packs", rows),
+      section("", vec![table_row(
+         Some(ICON_FILE),
+         "Install from file",
+         Some("An icon pack's .json file."),
+         None,
+         Some(Press::ImportIconPack),
+      )]),
       column(12.0, vec![
          header("Icon pack URL"),
          text_field(
@@ -2782,6 +2804,13 @@ pub fn theme_emojis_sections(draft: &str) -> Vec<Tree> {
    if !plugin_rows.is_empty() {
       sections.push(section("From theme plugins", plugin_rows));
    }
+   sections.push(section("", vec![table_row(
+      Some(ICON_FILE),
+      "Install from file",
+      Some("An emoji pack's .json file."),
+      None,
+      Some(Press::ImportEmojiPack),
+   )]));
    let mut add = button("Add emoji pack", None, Variant::Primary, true, Press::AddEmojiPack);
    if draft.trim().is_empty() {
       add.set(prop!("opacity"), Some(Value::F64(0.5)));

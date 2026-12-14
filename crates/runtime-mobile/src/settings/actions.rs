@@ -56,6 +56,8 @@ pub fn act(job: &Job) {
       Job::Picked(ref picked) => {
          match picked {
             Ok(Some((file, bytes))) => {
+               // The picker names no file for some providers.
+               let file = if file.is_empty() { "plugin.js" } else { file.as_str() };
                installed(phoenix_runtime::install_file(file, bytes.clone()), file);
             },
             Ok(None) => {},
@@ -153,7 +155,8 @@ fn submit(field: Field) {
             | Control::Multi { .. }
             | Control::Button
             | Control::Notice { .. }
-            | Control::Heading => return,
+            | Control::Heading
+            | Control::Shortcut { .. } => return,
          };
          phoenix_runtime::set_setting(&plugin.name, &setting.key, value);
       },
@@ -171,7 +174,36 @@ fn submit(field: Field) {
 
 fn press(pressed: Press) {
    match pressed {
-      Press::PickFile => crate::picker::pick(),
+      Press::PickFile => crate::picker::pick(super::picked),
+      Press::ImportIconPack => crate::picker::pick(|picked| {
+         match picked {
+            Ok(Some((file, bytes))) => {
+               match crate::theming::import_icon_pack(&file, &bytes) {
+                  Ok(name) => {
+                     toast(&format!("Added {name}"));
+                     ask_reload(ReloadFor::Icons);
+                  },
+                  Err(err) => toast(&format!("Couldn't add the icon pack: {err}")),
+               }
+            },
+            Ok(None) => {},
+            Err(err) => toast(&format!("The file picker failed: {err}")),
+         }
+         phoenix_runtime::refresh_settings();
+      }),
+      Press::ImportEmojiPack => crate::picker::pick(|picked| {
+         match picked {
+            Ok(Some((_, bytes))) => {
+               match crate::theming::import_emoji_pack(&bytes) {
+                  Ok(name) => toast(&format!("Added {name}")),
+                  Err(err) => toast(&format!("Couldn't add the emoji pack: {err}")),
+               }
+            },
+            Ok(None) => {},
+            Err(err) => toast(&format!("The file picker failed: {err}")),
+         }
+         phoenix_runtime::refresh_settings();
+      }),
       // The editor starts from the plugin's code, kept as the field's draft.
       Press::EditCode(index) => {
          if let Some(plugin) = plugin(index)
@@ -282,7 +314,8 @@ fn press(pressed: Press) {
          let contact = usize::from(contact);
          let url = people.get(usize::from(person)).and_then(|person| {
             match person.discord.get(contact) {
-               Some(id) => Some(format!("https://discord.com/users/{id}")),
+               // Discord opens its own link in place, not in the browser.
+               Some(id) => Some(format!("discord://-/users/{id}")),
                // Past the profiles: `contact` counts them first.
                None => {
                   person
@@ -361,7 +394,8 @@ fn press(pressed: Press) {
          if let Some(theme) = crate::theming::all_colors().get(index).copied() {
             let changed = crate::theming::colors().id != theme.id;
             crate::theming::set_colors(theme.id);
-            if changed {
+            // Painted into Discord's color tables, a theme shows live.
+            if changed && !crate::themes::supported() {
                ask_reload(ReloadFor::Colors);
             }
          }

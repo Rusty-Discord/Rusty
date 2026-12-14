@@ -154,6 +154,9 @@ struct Manifest {
    kind:        Option<String>,
    #[serde(default)]
    restart:     bool,
+   /// What it brings to Themes and whether it is also a plugin.
+   #[serde(default)]
+   contains:    Vec<String>,
 }
 
 impl Manifest {
@@ -786,6 +789,7 @@ impl Host {
          min_sunbird: manifest.min_sunbird,
          theme:       manifest.kind.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case("theme")),
          restart:     manifest.restart,
+         contains:    crate::plugin_themes::contents::parse(manifest.contains.iter().map(String::as_str)),
       };
       let crc = crc32fast::hash(bytes);
       let sha256 = crate::repos::sha256(bytes);

@@ -459,6 +459,10 @@ pub struct Listed {
    /// marks it, for Manage theme plugins.
    #[serde(default)]
    pub theme:       bool,
+   /// What it brings, as [`crate::plugin_themes::contents`] bits from its
+   /// index's `contains`, `type` and `tags`.
+   #[serde(skip)]
+   pub contains:    u8,
 }
 
 impl Listed {
@@ -467,7 +471,22 @@ impl Listed {
    /// Themes > Manage theme plugins, as Valenced's `claimPlugins` does.
    #[must_use]
    pub fn is_theme(&self) -> bool {
-      self.theme || crate::plugin_themes::is_theme_plugin(&self.name)
+      self.theme
+         || self.contains & crate::plugin_themes::contents::THEMES != 0
+         || crate::plugin_themes::is_theme_plugin(&self.name)
+   }
+
+   /// What it brings, as its index says.
+   #[must_use]
+   pub const fn contents(&self) -> u8 {
+      self.contains
+   }
+
+   /// Whether the plugin pages list it: every plugin that is not a theme,
+   /// and a theme marked `plugin` too.
+   #[must_use]
+   pub fn is_plugin(&self) -> bool {
+      !self.is_theme() || self.contains & crate::plugin_themes::contents::PLUGIN != 0
    }
 }
 

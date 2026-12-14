@@ -248,6 +248,64 @@ fn remember(plugin: &str) {
    }
 }
 
+/// What a plugin brings to Themes, and whether it is also a plugin, as bits:
+/// its index's `contains`, its own `// @contains`, or what it registers.
+pub mod contents {
+   pub const COLORS: u8 = 1;
+   pub const ICONS: u8 = 1 << 1;
+   pub const FONTS: u8 = 1 << 2;
+   pub const EMOJIS: u8 = 1 << 3;
+   /// Listed with the plugins too, for a theme plugin that also does more.
+   pub const PLUGIN: u8 = 1 << 4;
+   /// The bits that put a plugin under Themes.
+   pub const THEMES: u8 = COLORS | ICONS | FONTS | EMOJIS;
+
+   /// The bits `words` name: `colors`, `icons`, `fonts`, `emojis` (singular
+   /// or with `-pack` too) and `plugin`. Other words are left out.
+   #[must_use]
+   pub fn parse<'a>(words: impl IntoIterator<Item = &'a str>) -> u8 {
+      words.into_iter().fold(0, |bits, word| {
+         let word = word.trim().to_ascii_lowercase();
+         let word = word.trim_end_matches("-pack").trim_end_matches("-packs");
+         bits
+            | match word {
+               "colors" | "color" | "colours" | "colour" => COLORS,
+               "icons" | "icon" => ICONS,
+               "fonts" | "font" => FONTS,
+               "emojis" | "emoji" => EMOJIS,
+               "plugin" | "plugins" => PLUGIN,
+               _ => 0,
+            }
+      })
+   }
+
+   /// The names of `bits`' theme kinds, for a card's line.
+   #[must_use]
+   pub fn names(bits: u8) -> Vec<&'static str> {
+      [(COLORS, "Colors"), (ICONS, "Icons"), (FONTS, "Fonts"), (EMOJIS, "Emojis")]
+         .into_iter()
+         .filter(|(bit, _)| bits & bit != 0)
+         .map(|(_, name)| name)
+         .collect()
+   }
+}
+
+/// What `plugin` registers while it runs, as [`contents`] bits.
+#[must_use]
+pub fn registered_contents(plugin: &str) -> u8 {
+   REGISTERED
+      .lock()
+      .unwrap_or_else(std::sync::PoisonError::into_inner)
+      .iter()
+      .filter(|provided| provided.plugin == plugin)
+      .fold(0, |bits, provided| {
+         bits
+            | if provided.colors.is_empty() { 0 } else { contents::COLORS }
+            | if provided.icon_packs.is_empty() { 0 } else { contents::ICONS }
+            | if provided.emoji_packs.is_empty() { 0 } else { contents::EMOJIS }
+      })
+}
+
 /// Whether `plugin` is a theme plugin, which the Plugins page leaves to
 /// **Manage theme plugins**.
 #[must_use]

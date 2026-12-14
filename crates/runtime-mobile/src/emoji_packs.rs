@@ -58,13 +58,13 @@ pub const BUILTIN: [Builtin; 5] = [
    Builtin {
       id:     "noto",
       name:   "Noto",
-      url:    "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/72/{}.png",
+      url:    "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/128/{}.png",
       naming: Naming::Noto,
    },
    Builtin {
       id:     "openmoji",
       name:   "OpenMoji",
-      url:    "https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@15.1.0/color/72x72/{}.png",
+      url:    "https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@15.1.0/color/618x618/{}.png",
       naming: Naming::OpenMoji,
    },
 ];

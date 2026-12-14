@@ -353,7 +353,7 @@ pub fn metered() -> bool {
          if jni!(env, ExceptionCheck) {
             return Err(failure(env, "isActiveNetworkMetered failed"));
          }
-         Ok(metered != 0)
+         Ok(metered)
       });
       jni!(env, PopLocalFrame, ptr::null_mut());
       result.inspect_err(|err| log::warn!("metered: {err}")).unwrap_or(false)

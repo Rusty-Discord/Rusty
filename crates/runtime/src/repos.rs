@@ -320,6 +320,9 @@ struct ValencedPlugin {
    kind:         Option<String>,
    #[serde(default)]
    tags:         Vec<String>,
+   /// What it brings: `colors`, `icons`, `fonts`, `emojis`, `plugin`.
+   #[serde(default)]
+   contains:     Vec<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -344,6 +347,13 @@ impl ValencedPlugin {
          .ok_or_else(|| format!("{id} lists no version Rusty can download"))?;
       let format = if names_wasm(&download.url) { Format::Wasm } else { Format::Js };
       let theme = theme_tagged(self.kind.as_deref(), &self.tags);
+      let contains = crate::plugin_themes::contents::parse(
+         self.contains
+            .iter()
+            .chain(&self.tags)
+            .map(String::as_str)
+            .chain(self.kind.as_deref()),
+      );
       Ok(Listed {
          name,
          description: self.description,
@@ -357,6 +367,7 @@ impl ValencedPlugin {
          versions,
          channels,
          theme,
+         contains,
       })
    }
 }
@@ -459,6 +470,9 @@ struct Entry {
    kind:         Option<String>,
    #[serde(default)]
    tags:         Vec<String>,
+   /// What it brings: `colors`, `icons`, `fonts`, `emojis`, `plugin`.
+   #[serde(default)]
+   contains:     Vec<String>,
 }
 
 impl Entry {
@@ -501,6 +515,13 @@ impl Entry {
          download = at;
       }
       let theme = theme_tagged(self.kind.as_deref(), &self.tags);
+      let contains = crate::plugin_themes::contents::parse(
+         self.contains
+            .iter()
+            .chain(&self.tags)
+            .map(String::as_str)
+            .chain(self.kind.as_deref()),
+      );
       Ok(Listed {
          authors: people(self.author.as_deref(), &self.contributors),
          name: self.name,
@@ -514,6 +535,7 @@ impl Entry {
          versions,
          channels,
          theme,
+         contains,
       })
    }
 }

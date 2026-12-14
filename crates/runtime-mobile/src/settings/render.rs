@@ -386,6 +386,8 @@ impl Settings {
             | Press::AddEmojiPack
             | Press::RemoveEmojiPack(_)
             | Press::ImportFont
+            | Press::ImportIconPack
+            | Press::ImportEmojiPack
             | Press::AddFont
             | Press::ResetThemes
             | Press::ToggleTheming
