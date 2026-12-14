@@ -128,12 +128,31 @@ static SETTLED: AtomicBool = AtomicBool::new(false);
 /// How long after start plugins have to register their themes.
 const SETTLE: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// Whether the picked theme's plugin is installed and on, so its saved
+/// colors stay even while it hasn't registered them (yet): a theme that
+/// dropped to Discord's colors after the grace, then came back when the plugin
+/// registered, left every screen drawn in between in the wrong colors.
+static KEEP_PICKED: AtomicBool = AtomicBool::new(false);
+
+/// Works out [`KEEP_PICKED`]. Lists the plugins, so call it off the guest
+/// thread.
+fn refresh_keep_picked() {
+   let plugin = with_config(|config| config.picked.as_ref().map(|picked| picked.plugin.clone()));
+   let keep = plugin.is_some_and(|plugin| {
+      phoenix_runtime::plugins()
+         .iter()
+         .any(|info| info.name == plugin && info.state.is_on())
+   });
+   KEEP_PICKED.store(keep, Ordering::Release);
+}
+
 /// Ends the start's grace for theme plugins, after which a picked theme
-/// whose plugin didn't register falls back to Discord's colors.
+/// whose plugin is off or gone falls back to Discord's colors.
 pub fn settle_later() {
    watch_theme_plugins();
    std::thread::spawn(|| {
       std::thread::sleep(SETTLE);
+      refresh_keep_picked();
       SETTLED.store(true, Ordering::Release);
       *CACHE.lock().unwrap_or_else(PoisonError::into_inner) = None;
       crate::themes::repaint();
@@ -446,6 +465,7 @@ fn changed() {
       ACTIVE.store(
          !config.disabled
             && (colors
+               || config.font != 0
                || config.icon_pack.is_some()
                || config.plugin_pack.is_some()
                || config.emoji_pack.is_some()),
@@ -551,7 +571,7 @@ pub fn colors() -> &'static ColorTheme {
          });
          theme
       },
-      None if !settled => {
+      None if !settled || KEEP_PICKED.load(Ordering::Acquire) => {
          with_config(|config| {
             config
                .picked
@@ -913,6 +933,7 @@ pub fn apply(ops: &mut [Op]) -> bool {
    if !active() {
       return false;
    }
+   let fonts = font() != 0 && refont(ops);
    let theme = colors();
    let batches = recolors(theme);
    let (pack, plugin_pack) = with_config(|config| {
@@ -967,7 +988,66 @@ pub fn apply(ops: &mut [Op]) -> bool {
    if let Some(pack) = current_emoji_pack() {
       changed |= crate::emoji_packs::apply(ops, &pack);
    }
+   changed | fonts
+}
+
+/// Points text in Discord's other UI faces (ABC Ginto, which names and
+/// headings use) at gg sans, so the chosen font, which takes gg sans' place,
+/// reaches them too. Faces Discord doesn't ship with the app (display name
+/// styles) keep their own. Whether anything changed.
+fn refont(ops: &mut [Op]) -> bool {
+   let mut changed = false;
+   for op in ops.iter_mut() {
+      let (Op::Create { props, .. } | Op::Update { props, .. }) = op else {
+         continue;
+      };
+      for (key, value) in props.iter_mut() {
+         if *key != prop!("fontFamily") {
+            continue;
+         }
+         let Value::Str(family) = value else {
+            continue;
+         };
+         report_family(family);
+         if let Some(gg) = as_gg_sans(family) {
+            *family = gg;
+            changed = true;
+         }
+      }
+   }
    changed
+}
+
+/// gg sans in the weight of `family`, one of Discord's own UI faces other
+/// than gg sans.
+fn as_gg_sans(family: &str) -> Option<String> {
+   let lower = family.to_ascii_lowercase();
+   if lower.starts_with("ggsans-") || !(lower.contains("ginto") || lower.starts_with("gg sans")) {
+      return None;
+   }
+   let weight = if lower.contains("extrabold") || lower.contains("black") {
+      "ExtraBold"
+   } else if lower.contains("semibold") {
+      "Semibold"
+   } else if lower.contains("bold") {
+      "Bold"
+   } else if lower.contains("medium") {
+      "Medium"
+   } else {
+      "Normal"
+   };
+   Some(format!("ggsans-{weight}"))
+}
+
+/// Logs each font family Discord asks for once, so the Console shows which
+/// faces a chosen font doesn't reach.
+fn report_family(family: &str) {
+   static SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+   let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
+   if seen.len() < 40 && !seen.iter().any(|known| known == family) {
+      seen.push(family.to_owned());
+      log::info!("fonts: Discord draws text in {family}");
+   }
 }
 
 /// Whether the picked theme changes colors at all.
@@ -1013,6 +1093,7 @@ fn watch_theme_plugins() {
          let now = phoenix_runtime::plugin_themes::generation();
          if now != seen {
             seen = now;
+            refresh_keep_picked();
             crate::themes::repaint();
          }
       }

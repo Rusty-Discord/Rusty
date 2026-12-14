@@ -94,9 +94,24 @@ fn with_rusty_colors(mut painted: Painted) -> Painted {
 /// Phoenix redraws.
 pub fn repaint() {
    let layers = LAYERS.lock().unwrap_or_else(PoisonError::into_inner).clone();
-   if let Err(off) = show(&layers) {
-      log::debug!("themes: no repaint, {off}");
+   let Ok(tables) = ready() else {
+      return;
+   };
+   // A repaint that changes nothing would still pulse the screen, and a live
+   // change reaches only what Phoenix redraws: skip it.
+   let painted = with_rusty_colors(tables.map.paint(&layers));
+   let same = PAINTED
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner)
+      .as_ref()
+      .is_some_and(|shown| shown.tables == painted.tables);
+   if same {
+      return;
    }
+   log::info!("themes: repainting the color tables for a new color theme");
+   let shown = painted.tables.clone();
+   *PAINTED.lock().unwrap_or_else(PoisonError::into_inner) = Some(painted);
+   live::show(shown);
 }
 
 pub fn themes_dir(home: &Path) -> PathBuf {
@@ -118,6 +133,10 @@ pub fn start(image: &'static Image<'static>, home: &Path) {
       let spec = load_active_spec(&themes_dir(home), &load_config(&config_path(home)));
       spec.as_slice().clone_into(&mut LAYERS.lock().unwrap_or_else(PoisonError::into_inner));
       let painted = with_rusty_colors(tables.map.paint(spec.as_slice()));
+      log::info!(
+         "themes: painting Rusty's color theme {} from the first frame",
+         crate::theming::colors().id
+      );
       // SAFETY: the pointer words still hold the const tables, so nothing
       // reads the buffers yet.
       unsafe { tables.write(&painted.tables) };

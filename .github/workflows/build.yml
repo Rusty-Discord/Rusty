@@ -13,10 +13,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ios:
-    # Apple silicon builds about three times faster than Intel. If GitHub runs
-    # short of these runners again and drops queued jobs, go back to
-    # macos-15-intel, which cross-compiles the same.
-    runs-on: macos-15
+    # Intel: GitHub often has no Apple silicon runner free and leaves the job
+    # queued. The iOS target cross-compiles the same from Intel.
+    runs-on: macos-15-intel
     env:
       IPHONEOS_DEPLOYMENT_TARGET: '16.0'
       # Branch builds only check that everything compiles: parallel codegen
