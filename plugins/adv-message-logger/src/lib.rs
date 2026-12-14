@@ -1875,7 +1875,7 @@ struct MessageLogger;
 #[sunbird_sdk::plugin(
    grants: [rewrite, discord_write],
    description: "Keep a local journal of edited and deleted messages, keep them visible in chat and compare edits",
-   version: "3.1.0",
+   version: "3.2.0",
    author: "dariussbezy, amaanq",
    settings: Options,
 )]
