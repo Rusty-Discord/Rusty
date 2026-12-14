@@ -1,10 +1,10 @@
 # License
 
-Rusty is licensed under the **European Union Public Licence, version 1.2 (EUPL-1.2)**, the license of [Sunbird](https://github.com/sunbird-tools/sunbird), which Rusty is a fork of. Rusty's About page in **Settings > Rusty** shows it.
+Rusty is licensed under the **GNU General Public License, version 3 (GPL-3.0)**. The full text is [LICENSE.txt](../../LICENSE.txt) at the repository root, and Rusty's About page in **Settings > Rusty** links to it.
 
-- The full text: https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12 (available in every EU language, all equally valid).
-- EUPL-1.2 is a copyleft license: if you distribute a modified Rusty, or offer it as a service, you must make your source available under the EUPL-1.2 (or a compatible license the EUPL lists).
+- GPL-3.0 is a copyleft license: if you distribute a modified Rusty, you must make its source available under the GPL-3.0.
 - Keep copyright and license notices, and say what you changed.
+- [Sunbird](https://github.com/sunbird-tools/sunbird), which Rusty is a fork of, is licensed under the EUPL-1.2, which lists the GPL-3.0 as a compatible license. Sunbird's authors keep their copyright in the code that comes from Sunbird.
 
 ## Attribution
 

@@ -964,6 +964,9 @@ declare namespace Phoenix {
   interface SpecBase {
     title: string;
     description?: string;
+    /// The change applies only after Discord reloads: leaving the plugin's page after changing it
+    /// shows Reload Required.
+    restart?: boolean;
   }
 
   type SettingSpec =
@@ -1210,13 +1213,18 @@ declare namespace Phoenix {
     /// `2026.11.27`. Updates needing a newer loader wait, and such a copy fails
     /// to load, until Phoenix Unlock updates.
     minSunbird?: string;
-    /// Its switch and settings apply only after Discord restarts. Changing either offers a
-    /// restart when the user leaves Sunbird's settings.
+    /// Its switch and settings apply only after Discord restarts. Turning it on or off shows
+    /// Reload Required, and so does leaving its page after changing a setting. Written as
+    /// `// @restart`.
     restart?: true;
     permissions?: Permission[];
     /// `"theme"` for a theme plugin (colors, fonts, icons, emojis): it is listed only under
     /// Themes > Manage theme plugins, never on Plugins or Browse. Written as `// @type theme`.
     type?: "theme";
+    /// What it brings: `colors`, `icons`, `fonts`, `emojis`, shown on its card, and `plugin` when
+    /// a theme plugin also does more, so it is listed on the Plugins page too. Written as
+    /// `// @contains colors, emojis`.
+    contains?: ("colors" | "icons" | "fonts" | "emojis" | "plugin")[];
   }
 
   /// What the plugin's `phoenix` object reaches. Anything left out is missing or refused.

@@ -54,6 +54,11 @@ pub const SUNBIRD_PLUGINS: &str = "https://assets.sunbird.tools/plugins/index.js
 /// Rusty's community repository (`Rusty-Discord/rusty-community-plugins`),
 /// which every install starts with as a repository the user may remove.
 pub const COMMUNITY_PLUGINS: &str =
+   "https://rusty-discord.github.io/rusty-community-plugins/index.json";
+/// Where [`COMMUNITY_PLUGINS`] was before GitHub Pages served it. It still
+/// serves the same index, so installs that have it keep it (their plugins
+/// update from it), and it counts as having offered the new address.
+const COMMUNITY_PLUGINS_RAW: &str =
    "https://raw.githubusercontent.com/Rusty-Discord/rusty-community-plugins/main/index.json";
 /// The repositories an install starts with, and their names until their
 /// indexes load.
@@ -935,6 +940,11 @@ fn with_repos<T>(f: impl FnOnce(&mut Vec<Repo>) -> T) -> T {
          if existed && !offered_path.exists() {
             offered.push(SUNBIRD_PLUGINS.to_owned());
          }
+         if offered.iter().any(|url| url == COMMUNITY_PLUGINS_RAW)
+            && !offered.iter().any(|url| url == COMMUNITY_PLUGINS)
+         {
+            offered.push(COMMUNITY_PLUGINS.to_owned());
+         }
          let before = offered.len();
          if offer_defaults(&mut list, &mut offered)
             && let Err(err) = write_json(&path, &list)
@@ -1334,7 +1344,8 @@ mod tests {
          fallback_label("https://plugins.dariussbezy.fun/rusty/index.json"),
          "plugins.dariussbezy.fun/rusty"
       );
-      assert_eq!(fallback_label(COMMUNITY_PLUGINS), "Rusty-Discord/rusty-community-plugins");
+      assert_eq!(fallback_label(COMMUNITY_PLUGINS_RAW), "Rusty-Discord/rusty-community-plugins");
+      assert_eq!(label(COMMUNITY_PLUGINS), "Rusty Community Plugins");
       assert_eq!(label(SUNBIRD_PLUGINS), "Sunbird Plugins");
    }
 

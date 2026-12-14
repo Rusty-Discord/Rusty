@@ -11,7 +11,7 @@ Any client modification is against Discord's Terms of Service, so using Rusty al
 ## What Rusty sends
 
 - **Rusty itself**: update checks to GitHub (releases, `discord.json`) and to your plugin repositories, and downloads of plugins, fonts, icons and emoji pictures you picked. No analytics of its own.
-- **Block Telemetry** (on by default) drops Discord's own analytics and metrics uploads.
+- **Block Telemetry** (on by default) drops Discord's own analytics and metrics uploads, and turns off the data use switches in **Data & Privacy**. Discord's own client sends that change, as its switches do.
 - **Discord**: everything else, as the official app does.
 
 ## What plugins can reach

@@ -8,14 +8,18 @@ The first card is **Block Telemetry**, Rusty's built-in privacy switch (see belo
 
 ## Browse
 
-**Browse** shows every plugin from your enabled repositories. Each has an **Install** button; tapping a plugin opens its sheet with its description, repository, id, format (JavaScript or WebAssembly), authors and permissions. Plugins marked **Desktop** only do something on Desktop Phoenix.
+**Browse** shows every plugin from your enabled repositories. Each has an **Install** button; tapping a plugin opens its sheet with its description, repository, id, format (JavaScript or WebAssembly), authors and permissions. Plugins that only run on Desktop Phoenix (about a third of Sunbird Plugins) are listed with **Desktop only** instead of Install. A plugin's authors' Discord profiles open in Discord.
+
+## Reload Required
+
+Some plugins, and some of their settings, apply only after Discord reloads. Turning one on or off, or changing such a setting and leaving its page, shows **Reload Required** with the plugins that wait for it: **Reload** reloads Discord in place, and **Not now** keeps a **Reload to apply changes** card at the top of the Plugins page until you reload.
 
 ## Repositories
 
 A repository is a list of plugins served from a link. The gear on the Plugins page opens **Advanced**:
 
-- **Repositories**: add one by its URL (an `index.json`) or a GitHub `owner/repo`, turn repositories on and off, move them up and down (the higher one wins when two serve the same plugin), remove them. Plugins you installed from a removed repository stay, without updates.
-- Every install starts with **Rusty Community Plugins** and **Sunbird Plugins**. Both can be removed; a removed default doesn't come back. **Advanced > Restore default repository** adds Sunbird Plugins back; add the community repository back by its link, `Rusty-Discord/rusty-community-plugins`.
+- **Repositories**: add one by its URL (an `index.json`) or a GitHub `owner/repo`; when a link can't be added, the reason shows under the button. Turn repositories on and off, move them up and down (the higher one wins when two serve the same plugin), remove them. Plugins you installed from a removed repository stay, without updates.
+- Every install starts with **Rusty Community Plugins** and **Sunbird Plugins**. Both can be removed; a removed default doesn't come back. **Advanced > Restore default repository** adds Sunbird Plugins back; add the community repository back by its link, `https://rusty-discord.github.io/rusty-community-plugins`.
 - Rusty reads Rusty's index format and Valenced's, so Valenced repositories can be added too. Their plugins only work if the repository serves a Rusty build (Valenced plugins are React Native code and don't run on Rusty as they are).
 
 Other repositories you may want: the Rusty site repository, `https://plugins.dariussbezy.fun/rusty/index.json` (for example Advanced Message Logger).

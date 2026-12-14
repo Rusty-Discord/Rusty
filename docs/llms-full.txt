@@ -64,7 +64,7 @@ Only these are official. Anything else (other APKs or IPAs, "Rusty Pro", paid ve
 
 ## Privacy and behavior
 
-- **Block Telemetry** (on by default): drops Discord's analytics and metrics uploads.
+- **Block Telemetry** (on by default): drops Discord's analytics and metrics uploads, and turns off the data use switches in **Data & Privacy** (improving Discord, personalization, sponsored content, third-party data).
 - Discord's bug reporter (screenshot or shake) is off unless you turn it on.
 - Discord's **Staff Settings** can be opened from Rusty's page.
 
@@ -180,14 +180,18 @@ The first card is **Block Telemetry**, Rusty's built-in privacy switch (see belo
 
 ## Browse
 
-**Browse** shows every plugin from your enabled repositories. Each has an **Install** button; tapping a plugin opens its sheet with its description, repository, id, format (JavaScript or WebAssembly), authors and permissions. Plugins marked **Desktop** only do something on Desktop Phoenix.
+**Browse** shows every plugin from your enabled repositories. Each has an **Install** button; tapping a plugin opens its sheet with its description, repository, id, format (JavaScript or WebAssembly), authors and permissions. Plugins that only run on Desktop Phoenix (about a third of Sunbird Plugins) are listed with **Desktop only** instead of Install. A plugin's authors' Discord profiles open in Discord.
+
+## Reload Required
+
+Some plugins, and some of their settings, apply only after Discord reloads. Turning one on or off, or changing such a setting and leaving its page, shows **Reload Required** with the plugins that wait for it: **Reload** reloads Discord in place, and **Not now** keeps a **Reload to apply changes** card at the top of the Plugins page until you reload.
 
 ## Repositories
 
 A repository is a list of plugins served from a link. The gear on the Plugins page opens **Advanced**:
 
-- **Repositories**: add one by its URL (an `index.json`) or a GitHub `owner/repo`, turn repositories on and off, move them up and down (the higher one wins when two serve the same plugin), remove them. Plugins you installed from a removed repository stay, without updates.
-- Every install starts with **Rusty Community Plugins** and **Sunbird Plugins**. Both can be removed; a removed default doesn't come back. **Advanced > Restore default repository** adds Sunbird Plugins back; add the community repository back by its link, `Rusty-Discord/rusty-community-plugins`.
+- **Repositories**: add one by its URL (an `index.json`) or a GitHub `owner/repo`; when a link can't be added, the reason shows under the button. Turn repositories on and off, move them up and down (the higher one wins when two serve the same plugin), remove them. Plugins you installed from a removed repository stay, without updates.
+- Every install starts with **Rusty Community Plugins** and **Sunbird Plugins**. Both can be removed; a removed default doesn't come back. **Advanced > Restore default repository** adds Sunbird Plugins back; add the community repository back by its link, `https://rusty-discord.github.io/rusty-community-plugins`.
 - Rusty reads Rusty's index format and Valenced's, so Valenced repositories can be added too. Their plugins only work if the repository serves a Rusty build (Valenced plugins are React Native code and don't run on Rusty as they are).
 
 Other repositories you may want: the Rusty site repository, `https://plugins.dariussbezy.fun/rusty/index.json` (for example Advanced Message Logger).
@@ -233,7 +237,9 @@ The switch on each card turns a plugin on or off; most changes apply at once. **
 Plugins update inside the app on Android and iOS; you never reinstall Rusty for a plugin update.
 
 - When Rusty starts, it checks your repositories. With **Advanced > Updates > Update plugins automatically** on, it applies plugin updates after startup. Otherwise a **Rusty update available** banner lists the plugins; tap it to update.
-- **Check for updates** checks now; **Refresh repositories** reloads every repository's list.
+- **Check for updates** checks now; **Refresh repositories** reloads every repository's list. With **Update plugins automatically** on, both also apply what they find.
+- **Skip on metered networks** (in the same section) leaves automatic updates for later while your phone is on a metered connection (mobile data, or a Wi-Fi marked metered); you still get the banner and can update by hand.
+- Sunbird Plugins update from Sunbird's own site whenever Sunbird rebuilds them, even when their version stays the same.
 - **View updates** (shown when the last check found some) opens a sheet with **Update all**.
 - A plugin follows the channel in its **Channel or version** row (`latest` by default). **Stay on a version** holds it there: "Updates are paused" shows how many plugins are held, and **Allow updates** on a plugin lets it update again.
 - Plugins installed from a file or a link have no repository and don't update; install the new file.
@@ -249,9 +255,9 @@ Every update goes through the [plugin scanner](addons.md#the-plugin-scanner) and
 
 ## Colors
 
-Color themes recolor Discord's surfaces (chats, DMs, the server list) and Rusty's pages. Rusty ships only Discord's own colors; every other theme comes from a theme plugin you installed (for example **Rusty Color Themes**: Ocean, Forest, Ember, Midnight). Picking one asks to reload Discord so it reaches every screen.
+Color themes recolor all of Discord (chats, DMs, the server list, profiles) and Rusty's pages. Rusty ships only Discord's own colors; every other theme comes from a theme plugin you installed (for example **Rusty Color Themes**: Ocean, Forest, Ember, Rose, Grape, Sunset, Mint, Crimson, Sand, Arctic, Slate and Lime).
 
-Discord's own native switches outside Rusty's pages may keep Discord's colors.
+Rusty paints the theme into Discord's own color tables, so every screen takes it from the first frame, and a new pick shows right away. On a Discord build whose color tables Rusty can't find, it recolors each screen as it draws instead, and picking a theme asks to reload.
 
 ## Fonts
 
@@ -263,15 +269,15 @@ Fonts apply after Discord restarts. Rusty asks to reload when you pick one.
 
 ## Icons
 
-Pick an icon pack from the list. The field under the list, **Icon pack URL**, adds an icon pack from a link.
+Pick an icon pack from the list. **Install from file** adds an icon pack's `.json` file from your phone, and **Icon pack URL** adds one from a link.
 
 ## Emojis
 
-Emoji packs draw their own picture for each emoji in messages, reactions and names: **Twemoji**, **Apple**, **Google**, **Noto**, **OpenMoji**, and packs from theme plugins. **Emoji pack URL** under the list adds a pack from a link: either a picture link with `{}` where the emoji's file name goes, or a JSON file with `name`, `url` and an optional `naming`. Pictures load from the internet the first time they show. Emoji packs apply after a reload. Settings > Rusty > Console shows lines starting `emoji pack:` that say what the pack replaced.
+Emoji packs draw their own picture for each emoji in messages, reactions and names: **Twemoji**, **Apple**, **Google**, **Noto**, **OpenMoji**, and packs from theme plugins. **Emoji pack URL** under the list adds a pack from a link: either a picture link with `{}` where the emoji's file name goes, or a JSON file with `name`, `url` and an optional `naming`. **Install from file** adds such a JSON file from your phone. Pictures load from the internet the first time they show. Emoji packs apply after a reload. Settings > Rusty > Console shows lines starting `emoji pack:` that say what the pack replaced.
 
 ## Theme plugins
 
-Theme plugins don't show on the Plugins page: they are under **Themes > Manage theme plugins**, where you turn them on and off. Its **+** lists only theme plugins from your repositories.
+Theme plugins don't show on the Plugins page: they are under **Themes > Manage theme plugins**, where you turn them on and off. Its **+** lists only theme plugins from your repositories. Each card says what the plugin brings (**Contains: Colors, Emojis**, ...). A theme plugin that also does more than theming is marked so and shows on the Plugins page too.
 
 ## Reset and turning theming off
 
@@ -328,7 +334,7 @@ Any client modification is against Discord's Terms of Service, so using Rusty al
 ## What Rusty sends
 
 - **Rusty itself**: update checks to GitHub (releases, `discord.json`) and to your plugin repositories, and downloads of plugins, fonts, icons and emoji pictures you picked. No analytics of its own.
-- **Block Telemetry** (on by default) drops Discord's own analytics and metrics uploads.
+- **Block Telemetry** (on by default) drops Discord's own analytics and metrics uploads, and turns off the data use switches in **Data & Privacy**. Discord's own client sends that change, as its switches do.
 - **Discord**: everything else, as the official app does.
 
 ## What plugins can reach
@@ -723,6 +729,9 @@ Rusty reads only these lines (up to the first line of code), so a plugin written
 | `warning` | `@warning` | no | Shown before the user installs it (on Browse and the site). |
 | `minSunbird` | `@min-sunbird` | no | The oldest Rusty loader it runs on, in the loader's dotted form (like `2026.12.08`). Older loaders refuse it, and updates needing a newer loader wait. |
 | `unlisted: true` | `@unlisted` | no | Rusty repository only: ships in dev builds, never on the site. |
+| `type: "theme"` | `@type theme` | no | A theme plugin: listed only under **Themes > Manage theme plugins**, never on Plugins or Browse. See [Themes](themes.md#marking-a-theme-plugin). |
+| `contains` | `@contains` (comma separated) | no | What it brings: `colors`, `icons`, `fonts`, `emojis` (any of them make it a theme plugin, and its card says **Contains: ...**), and `plugin` to keep a theme plugin on the Plugins page too. |
+| `restart: true` | `@restart` | no | Its switch and settings apply only after Discord reloads: turning it on or off shows **Reload Required**, and **Not now** leaves a **Reload to apply changes** card on the Plugins page. A single setting can say the same with `restart: true` in `phoenix.settings.define`; leaving the plugin's page after changing it shows Reload Required. |
 
 ## Permissions
 
@@ -1193,6 +1202,7 @@ export default {
   description: "Ocean and Forest color themes, and round icons",
   version: "0.1.0",
   author: "You <123456789012345678>",
+  type: "theme",
 } satisfies Phoenix.Manifest;
 ```
 
@@ -1223,6 +1233,18 @@ phoenix.themePacks.register({
   ],
 });
 ```
+
+## Marking a theme plugin
+
+Mark every theme plugin, so Rusty lists it in the right place before it ever runs:
+
+- In `manifest.ts`, `type: "theme"`. The bundler writes it as the line `// @type theme` at the top of the bundle; a hand-written plugin can carry that line itself.
+- In a Rust plugin, `kind: "theme"` in `sunbird_sdk::plugin!`, which writes `"type": "theme"` into its `sunbird:manifest` section.
+- In a repository index, `"type": "theme"` on its entry (`bundle-plugins.ts` copies it from the manifest).
+
+Say what it brings with `contains` (`// @contains colors, emojis`, or `"contains": ["colors", "emojis"]` in an index entry). Its card shows **Contains: Colors, Emojis**, and any of `colors`, `icons`, `fonts` or `emojis` marks it a theme plugin without `type`. Add `plugin` when it also does more than theming: it then shows on the Plugins page as well as under Themes.
+
+A plugin marked this way shows **only** under **Themes > Manage theme plugins**, and its **+** (Browse Theme Plugins) is the only place that lists it. It never shows on the **Plugins** page or on **Plugins > Browse**, like Valenced's `claimPlugins`. A plugin that isn't marked still moves there from its first `register` call.
 
 ## What happens
 
@@ -3838,7 +3860,7 @@ Developers use captures to copy Discord's exact native layouts into `templates.j
 
 ## Plugin repositories (`crates/runtime/src/repos.rs`)
 
-- `repos.json` in Rusty's home lists repository URLs; a missing file starts with `DEFAULTS`: Rusty Community Plugins (`raw.githubusercontent.com/Rusty-Discord/rusty-community-plugins/main/index.json`) and Sunbird Plugins (`assets.sunbird.tools/plugins/index.json`). `repos-offered.json` remembers defaults already added once, so a removed one stays removed.
+- `repos.json` in Rusty's home lists repository URLs; a missing file starts with `DEFAULTS`: Rusty Community Plugins (`rusty-discord.github.io/rusty-community-plugins/index.json` on GitHub Pages; installs that started with the older `raw.githubusercontent.com/.../main/index.json` keep it, since it serves the same index) and Sunbird Plugins (`assets.sunbird.tools/plugins/index.json`). `repos-offered.json` remembers defaults already added once, so a removed one stays removed.
 - `index_url` accepts an `https://` index, `owner/repo` or `https://github.com/owner/repo` (both mean `releases/latest/download/external.json`), and a site folder (`/index.json` is tried).
 - `parse_index` reads an array of entries, an object `{ name, description, plugins, themes }`, or Valenced's `{ format: 1, plugins: { id: ... } }`. Entries may carry `versions`, `channels`, `type`/`tags`, `author`, `contributors`, `sha256`. Indexes over 1 MiB are refused.
 - `plugin-sources.json` records which repository each plugin came from: it updates only from there. `plugin-refs.json` holds each plugin's channel or pinned version; `held-plugins.json` the plugins kept at their version; `repos-disabled.json` the repositories turned off; `repo-names.json` the names indexes gave.
@@ -4002,11 +4024,11 @@ python -I scripts/llms.py
 
 # License
 
-Rusty is licensed under the **European Union Public Licence, version 1.2 (EUPL-1.2)**, the license of [Sunbird](https://github.com/sunbird-tools/sunbird), which Rusty is a fork of. Rusty's About page in **Settings > Rusty** shows it.
+Rusty is licensed under the **GNU General Public License, version 3 (GPL-3.0)**. The full text is [LICENSE.txt](../../LICENSE.txt) at the repository root, and Rusty's About page in **Settings > Rusty** links to it.
 
-- The full text: https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12 (available in every EU language, all equally valid).
-- EUPL-1.2 is a copyleft license: if you distribute a modified Rusty, or offer it as a service, you must make your source available under the EUPL-1.2 (or a compatible license the EUPL lists).
+- GPL-3.0 is a copyleft license: if you distribute a modified Rusty, you must make its source available under the GPL-3.0.
 - Keep copyright and license notices, and say what you changed.
+- [Sunbird](https://github.com/sunbird-tools/sunbird), which Rusty is a fork of, is licensed under the EUPL-1.2, which lists the GPL-3.0 as a compatible license. Sunbird's authors keep their copyright in the code that comes from Sunbird.
 
 ## Attribution
 

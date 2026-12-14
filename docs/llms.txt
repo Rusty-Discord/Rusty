@@ -12,7 +12,7 @@ Plugins reach the app only through the `phoenix` global typed in crates/runtime/
 - [Install on iOS](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/install-ios.md): iOS apps can only be sideloaded, so Rusty comes as an IPA you sign and install yourself.
 - [Plugins and repositories](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/addons.md): The first card is Block Telemetry, Rusty's built-in privacy switch (see below).
 - [Updating plugins](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/updating-plugins.md): Plugins update inside the app on Android and iOS; you never reinstall Rusty for a plugin update.
-- [Themes](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/themes.md): Color themes recolor Discord's surfaces (chats, DMs, the server list) and Rusty's pages.
+- [Themes](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/themes.md): Color themes recolor all of Discord (chats, DMs, the server list, profiles) and Rusty's pages.
 - [Updating Rusty](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/updating.md): Rusty's version is shown in Settings > Rusty, like `2026.12.13.1452-0e9df12`: the date and time it was built, then the commit.
 - [Safety, Terms of Service and privacy](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/safety.md): Any client modification is against Discord's Terms of Service, so using Rusty always carries some risk to your account.
 - [Common issues and recovery](https://github.com/Rusty-Discord/Rusty/blob/main/docs/guide/troubleshooting.md): If a plugin breaks Discord, Settings > Rusty > Enter Recovery Mode, then close Discord completely and open it again: that start runs with every plugin off.
@@ -71,7 +71,7 @@ Plugins reach the app only through the `phoenix` global typed in crates/runtime/
 - [Recovery](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/recovery.md): Discord's own bug reporter (screenshot or shake) is off unless the user turns on Developer > Discord bug reports.
 - [Build, CI and releases](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/build-release.md): AGENTS.md has the full setup (Nix on Linux, the Windows toolchain, iOS on macOS).
 - [Contributing](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/contributing.md): The rules for code changes are in CONTRIBUTING.md and AGENTS.md; this page is the short path.
-- [License](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/license.md): Rusty is licensed under the European Union Public Licence, version 1.2 (EUPL-1.2), the license of Sunbird, which Rusty is a fork of.
+- [License](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/license.md): Rusty is licensed under the GNU General Public License, version 3 (GPL-3.0).
 - [Code of conduct](https://github.com/Rusty-Discord/Rusty/blob/main/docs/core/code-of-conduct.md): Rusty's repositories, issues, pull requests and Discord server are for building and using Rusty.
 
 ## Optional

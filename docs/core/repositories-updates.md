@@ -2,7 +2,7 @@
 
 ## Plugin repositories (`crates/runtime/src/repos.rs`)
 
-- `repos.json` in Rusty's home lists repository URLs; a missing file starts with `DEFAULTS`: Rusty Community Plugins (`raw.githubusercontent.com/Rusty-Discord/rusty-community-plugins/main/index.json`) and Sunbird Plugins (`assets.sunbird.tools/plugins/index.json`). `repos-offered.json` remembers defaults already added once, so a removed one stays removed.
+- `repos.json` in Rusty's home lists repository URLs; a missing file starts with `DEFAULTS`: Rusty Community Plugins (`rusty-discord.github.io/rusty-community-plugins/index.json` on GitHub Pages; installs that started with the older `raw.githubusercontent.com/.../main/index.json` keep it, since it serves the same index) and Sunbird Plugins (`assets.sunbird.tools/plugins/index.json`). `repos-offered.json` remembers defaults already added once, so a removed one stays removed.
 - `index_url` accepts an `https://` index, `owner/repo` or `https://github.com/owner/repo` (both mean `releases/latest/download/external.json`), and a site folder (`/index.json` is tried).
 - `parse_index` reads an array of entries, an object `{ name, description, plugins, themes }`, or Valenced's `{ format: 1, plugins: { id: ... } }`. Entries may carry `versions`, `channels`, `type`/`tags`, `author`, `contributors`, `sha256`. Indexes over 1 MiB are refused.
 - `plugin-sources.json` records which repository each plugin came from: it updates only from there. `plugin-refs.json` holds each plugin's channel or pinned version; `held-plugins.json` the plugins kept at their version; `repos-disabled.json` the repositories turned off; `repo-names.json` the names indexes gave.
