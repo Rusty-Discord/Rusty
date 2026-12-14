@@ -65,6 +65,9 @@ impl Group {
       let rows = std::mem::take(&mut self.rows);
       if !rows.is_empty() {
          sections.push(section_with_note(&self.title, rows, self.note.as_deref()));
+      } else if let Some(note) = self.note.take().filter(|note| !note.is_empty()) {
+         // A heading with only a description: its text, like a notice.
+         sections.push(notice_section(&self.title, &note, false));
       }
       title.clone_into(&mut self.title);
       self.note = note.map(str::to_owned);

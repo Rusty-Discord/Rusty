@@ -3090,7 +3090,22 @@ fn define_settings() {
             Retention::choices(),
             "7",
          ),
-
       ]),
+      // Shown as text on phones; older hosts leave a group without settings out.
+      Group {
+         title:       "Quick guide".to_owned(),
+         description: Some(
+            "Journal: open the journal to see the previous text of edited or deleted messages. \
+             Search, filter by date or save a search to reuse it.\n\nIn chat: deleted messages \
+             stay visible when you reopen their chat. Long-press a message to view or remove its \
+             history. On an edited message, Compare edits shows what changed between \
+             versions.\n\nIgnore people and places: long-press a message to exclude its author. \
+             Undo it under Filters.\n\nPrivacy: only messages this device received are logged. \
+             Logged messages stay on this device, and messages never received cannot be \
+             recovered."
+               .to_owned(),
+         ),
+         specs:       Vec::new(),
+      },
    ]);
 }

@@ -1173,7 +1173,7 @@ fn diff_body(id: u64) -> Option<Node> {
    let body = column(Space::Lg)?;
    add(
       &body,
-      label("Removed text is red, added text is green.", TextStyle::Muted),
+      label("Removed text is red and crossed out, added text is green.", TextStyle::Muted),
    );
    for (index, pair) in versions.windows(2).enumerate() {
       let version = column(Space::Sm)?;
@@ -1191,16 +1191,27 @@ fn diff_body(id: u64) -> Option<Node> {
       )?;
       for part in diff(&pair[0], &pair[1]) {
          let (text, color) = match &part {
-            Part::Same(text) => (text, None),
-            Part::Removed(text) => (text, Some(RED)),
-            Part::Added(text) => (text, Some(GREEN)),
+            Part::Same(text) => (text.clone(), None),
+            Part::Removed(text) => (struck(text), Some(RED)),
+            Part::Added(text) => (text.clone(), Some(GREEN)),
          };
-         add(&line, colored(text, TextStyle::Body, color));
+         add(&line, colored(&text, TextStyle::Body, color));
       }
       add(&version, Some(line));
       add(&body, Some(version));
    }
    Some(body)
+}
+
+/// `text` struck through, as Valenced draws removed words: page text has no
+/// strikethrough style, so each visible character takes a combining stroke.
+fn struck(text: &str) -> String {
+   text.chars()
+      .flat_map(|c| {
+         let stroke = (!c.is_whitespace()).then_some('\u{0336}');
+         std::iter::once(c).chain(stroke)
+      })
+      .collect()
 }
 
 fn colors_body(b: &mut Builder, slot: Option<ColorSlot>, drafts: &[String; 5]) -> Option<Node> {
