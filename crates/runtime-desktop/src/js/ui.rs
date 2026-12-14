@@ -187,10 +187,13 @@ fn web_image(ctx: &Ctx<'_>, plugin: &str, uri: &str) -> bool {
    web && phoenix_runtime::js::image_allowed(ctx, plugin, uri)
 }
 
+/// What a render returned. Under message `message`, an object with `markup:
+/// true` has its text drawn as Discord markup.
 fn parse_rendered(
    value: &Value<'_>,
    priority: i32,
    may_load: MayLoad<'_>,
+   message: Option<u64>,
 ) -> Option<RenderedAccessory> {
    if value.is_null() || value.is_undefined() || value.as_bool() == Some(false) {
       return None;
@@ -205,9 +208,11 @@ fn parse_rendered(
          text,
          color: None,
          tint: None,
+         text_color: None,
          icons: Vec::new(),
          side: Side::Start,
          header: false,
+         markup: None,
       });
    }
    if let Some(obj) = value.as_object() {
@@ -226,18 +231,28 @@ fn parse_rendered(
          .ok()
          .flatten()
          .map(to_argb);
+      let text_color = obj
+         .get::<_, Option<f64>>("textColor")
+         .ok()
+         .flatten()
+         .map(to_argb);
       let icons = parse_icons(obj, may_load);
-      if text.is_empty() && tint.is_none() && icons.is_empty() {
+      if text.is_empty() && tint.is_none() && text_color.is_none() && icons.is_empty() {
          return None;
       }
+      let markup = message
+         .filter(|_| obj.get::<_, Option<bool>>("markup").ok().flatten() == Some(true))
+         .and_then(|message| crate::markup::prepare(&text, message));
       return Some(RenderedAccessory {
          priority,
          text,
          color,
          tint,
+         text_color,
          icons,
          side: Side::Start,
          header: false,
+         markup,
       });
    }
    None
@@ -347,7 +362,7 @@ fn evaluate_accessories_in_ctx<'js>(
                if let Ok(on_resolve) =
                   Function::new(ctx.clone(), move |ctx: Ctx<'js>, resolved: Value<'js>| {
                      if accessories::is_current(mid, revision)
-                        && let Some(item) = parse_rendered(&resolved, prio, NO_IMAGES)
+                        && let Some(item) = parse_rendered(&resolved, prio, NO_IMAGES, Some(mid))
                      {
                         accessories::add_resolved(mid, item, revision, || {
                            evaluate_sync_only(&ctx, mid)
@@ -360,7 +375,9 @@ fn evaluate_accessories_in_ctx<'js>(
             }
          },
          Ok(val) => {
-            if let Some(rendered) = parse_rendered(&val, acc.priority, NO_IMAGES) {
+            if let Some(rendered) =
+               parse_rendered(&val, acc.priority, NO_IMAGES, Some(message_id))
+            {
                out.push(rendered);
             }
          },
@@ -391,7 +408,7 @@ fn evaluate_sync_only<'js>(ctx: &Ctx<'js>, message_id: u64) -> Vec<RenderedAcces
    for acc in snapshot {
       if let Ok(val) = acc.render.call::<_, Value<'_>>((arg.clone(),)).catch(ctx)
          && !val.is_promise()
-         && let Some(rendered) = parse_rendered(&val, acc.priority, NO_IMAGES)
+         && let Some(rendered) = parse_rendered(&val, acc.priority, NO_IMAGES, Some(message_id))
          && !out.contains(&rendered)
       {
          out.push(rendered);
@@ -447,7 +464,7 @@ fn evaluate_decorations_in_ctx<'js>(
             // Member and message header rows draw only the SVG.
             let web: MayLoad<'_> = &|uri| web_image(ctx, &decoration.plugin, uri);
             let may_load = if place == Place::Channels { web } else { NO_IMAGES };
-            out.extend(parse_rendered(&val, decoration.priority, may_load).map(|rendered| {
+            out.extend(parse_rendered(&val, decoration.priority, may_load, None).map(|rendered| {
                RenderedAccessory {
                   side: decoration.side,
                   ..rendered
@@ -491,7 +508,7 @@ fn evaluate_server_tooltips_in_ctx(ctx: &Ctx<'_>, guild_id: u64) -> Vec<Vec<crat
       let may_load = &|uri: &str| web_image(ctx, &tooltip.plugin, uri);
       let pieces = val.as_array().map_or_else(
          || {
-            parse_rendered(&val, tooltip.priority, may_load)
+            parse_rendered(&val, tooltip.priority, may_load, None)
                .map(|item| item.piece())
                .into_iter()
                .collect::<Vec<_>>()
@@ -500,7 +517,7 @@ fn evaluate_server_tooltips_in_ctx(ctx: &Ctx<'_>, guild_id: u64) -> Vec<Vec<crat
             list
                .iter::<Value<'_>>()
                .filter_map(Result::ok)
-               .filter_map(|item| parse_rendered(&item, tooltip.priority, may_load))
+               .filter_map(|item| parse_rendered(&item, tooltip.priority, may_load, None))
                .map(|item| item.piece())
                .collect::<Vec<_>>()
          },
@@ -753,29 +770,6 @@ fn cached_message_and_me(channel_id: u64, message_id: u64) -> (Option<String>, O
    (msg_json, me_id_in(&db))
 }
 
-/// The channel and author of message `message_id`, and whether the current
-/// user wrote it, from the last menu's message or Phoenix's message cache.
-pub fn message_origin(message_id: u64) -> Option<(u64, u64, bool)> {
-   #[derive(serde::Deserialize)]
-   struct Author {
-      id: String,
-   }
-   #[derive(serde::Deserialize)]
-   struct Message {
-      channel_id: String,
-      author:     Author,
-   }
-   let (cached, me) = cached_message_and_me(0, message_id);
-   let json = context_menu::menu_message(message_id)
-      .or_else(|| crate::rows::json(message_id).map(|json| json.to_string()))
-      .or(cached)?;
-   let message: Message = serde_json::from_str(&json).ok()?;
-   Some((
-      message.channel_id.parse().ok()?,
-      message.author.id.parse().ok()?,
-      me.as_deref() == Some(message.author.id.as_str()),
-   ))
-}
 fn build_message_context<'js>(
    ctx: &Ctx<'js>,
    message_id: u64,
@@ -1970,7 +1964,7 @@ fn view_spec(patch: &Object<'_>) -> crate::views::Spec {
       patch
          .get::<_, Value<'_>>(key)
          .ok()
-         .and_then(|value| parse_rendered(&value, 0, NO_IMAGES))
+         .and_then(|value| parse_rendered(&value, 0, NO_IMAGES, None))
          .map_or_default(|rendered| vec![rendered.piece()])
    };
    crate::views::Spec {

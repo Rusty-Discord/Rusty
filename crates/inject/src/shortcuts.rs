@@ -220,7 +220,7 @@ fn create(
 /// The Start Menu and Desktop shortcuts, and a Start Menu one for access gate
 /// only, for when the runtime crashes on a Discord build it doesn't know yet.
 /// Adds them when missing, or removes them.
-pub fn sync(local: &Path, launcher: &Path, remove: bool) -> misstep::Result<()> {
+pub fn sync(app: &Path, launcher: &Path, remove: bool) -> misstep::Result<()> {
    let programs = known_folder(&FOLDER_PROGRAMS)?;
    let desktop = known_folder(&FOLDER_DESKTOP)?;
    let links = [
@@ -232,8 +232,7 @@ pub fn sync(local: &Path, launcher: &Path, remove: bool) -> misstep::Result<()> 
          "Discord past the access gate, without plugins",
       ),
    ];
-   let app = local.join(r"DiscordPhoenix\app");
-   let icon = crate::discord::client(&app).unwrap_or_else(|| app.join("Discord.exe"));
+   let icon = crate::discord::client(app).unwrap_or_else(|| app.join("Discord.exe"));
    if remove {
       for (lnk, ..) in &links {
          let _ = fs::remove_file(lnk);
@@ -256,13 +255,19 @@ pub fn sync(local: &Path, launcher: &Path, remove: bool) -> misstep::Result<()> 
 
 /// Points Discord's own shortcuts at `launcher`. Runs on every start, since
 /// Discord's setup and a new pin write them again.
-pub fn route(local: &Path, launcher: &Path) -> misstep::Result<()> {
-   let app = local.join(r"DiscordPhoenix\app");
+pub fn route(app: &Path, launcher: &Path) -> misstep::Result<()> {
    init_com()?;
    // Every shortcut in these folders is read, so one that fails to load
    // leaves the rest to be routed.
    for lnk in discord_links()? {
-      let _ = retarget(&lnk, |path| crate::discord::is_client(&app, path), launcher);
+      let _ = retarget(&lnk, |path| crate::discord::is_client(app, path), launcher);
+   }
+   // A Discord update that renames its executable deletes the old one, which
+   // these shortcuts took their icon from.
+   if let Some(client) = crate::discord::client(app) {
+      for lnk in links()? {
+         let _ = repair_icon(&lnk, launcher, &client);
+      }
    }
    Ok(())
 }
@@ -277,9 +282,8 @@ fn init_com() -> misstep::Result<()> {
    )
 }
 
-/// Shortcuts that may start Discord: the Start Menu's, the Desktop's and the
-/// taskbar's pins. Sunbird's own are left out.
-fn discord_links() -> misstep::Result<Vec<PathBuf>> {
+/// Every shortcut in the Start Menu, on the Desktop and pinned to the taskbar.
+fn links() -> misstep::Result<Vec<PathBuf>> {
    let folders = [
       known_folder(&FOLDER_PROGRAMS)?,
       known_folder(&FOLDER_DESKTOP)?,
@@ -291,18 +295,108 @@ fn discord_links() -> misstep::Result<Vec<PathBuf>> {
       .flatten()
       .filter_map(Result::ok)
       .map(|entry| entry.path())
+      .filter(|path| path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("lnk")))
+      .collect())
+}
+
+/// Shortcuts that may start Discord. Sunbird's own are left out.
+fn discord_links() -> misstep::Result<Vec<PathBuf>> {
+   Ok(links()?
+      .into_iter()
       .filter(|path| {
-         path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("lnk"))
-            && !path
-               .file_name()
-               .and_then(OsStr::to_str)
-               .is_some_and(|name| name.starts_with("Sunbird"))
+         !path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .is_some_and(|name| name.starts_with("Sunbird"))
       })
       .collect())
 }
 
 fn same_path(left: &Path, right: &Path) -> bool {
    left.as_os_str().eq_ignore_ascii_case(right.as_os_str())
+}
+
+/// A saved shortcut, loaded with its target and icon file.
+struct Shortcut {
+   link:   Com,
+   file:   Com,
+   target: PathBuf,
+   icon:   PathBuf,
+}
+
+impl Shortcut {
+   fn load(path: &Path) -> misstep::Result<Self> {
+      let (link, file) = new_link()?;
+      let shell = link.vtable::<ShellLink>();
+      let path = wide(path);
+      // SAFETY: a live `IPersistFile` and a NUL-terminated path; 0 is
+      // STGM_READ.
+      check(
+         unsafe { (file.vtable::<PersistFile>().load)(file.0, path.as_ptr(), 0) },
+         "Load",
+      )?;
+      let mut target = [0u16; MAX_PATH as usize];
+      // SAFETY: a live `IShellLinkW` and a buffer of the length passed.
+      check(
+         unsafe {
+            (shell.get_path)(
+               link.0,
+               target.as_mut_ptr(),
+               i32::from(MAX_PATH),
+               ptr::null_mut(),
+               0,
+            )
+         },
+         "GetPath",
+      )?;
+      let mut icon = [0u16; MAX_PATH as usize];
+      let mut index = 0;
+      // SAFETY: a live `IShellLinkW`, a buffer of the length passed and an
+      // index slot.
+      check(
+         unsafe {
+            (shell.get_icon)(
+               link.0,
+               icon.as_mut_ptr(),
+               i32::from(MAX_PATH),
+               &raw mut index,
+            )
+         },
+         "GetIconLocation",
+      )?;
+      Ok(Self {
+         target: OsString::from_wide(until_nul(&target)).into(),
+         icon: OsString::from_wide(until_nul(&icon)).into(),
+         link,
+         file,
+      })
+   }
+
+   fn set_target(&self, target: &Path) -> misstep::Result<()> {
+      let target = wide(target);
+      // SAFETY: a live `IShellLinkW` and a NUL-terminated string.
+      check(
+         unsafe { (self.link.vtable::<ShellLink>().set_path)(self.link.0, target.as_ptr()) },
+         "SetPath",
+      )
+   }
+
+   fn set_icon(&self, icon: &Path) -> misstep::Result<()> {
+      let icon = wide(icon);
+      // SAFETY: a live `IShellLinkW` and a NUL-terminated string.
+      check(
+         unsafe { (self.link.vtable::<ShellLink>().set_icon)(self.link.0, icon.as_ptr(), 0) },
+         "SetIconLocation",
+      )
+   }
+
+   fn save(&self) -> misstep::Result<()> {
+      // SAFETY: a live `IPersistFile`; null saves to the file it loaded.
+      check(
+         unsafe { (self.file.vtable::<PersistFile>().save)(self.file.0, ptr::null(), 1) },
+         "Save",
+      )
+   }
 }
 
 /// Points `shortcut` at `target` when `matches` its target, keeping the icon
@@ -312,57 +406,30 @@ fn retarget(
    matches: impl Fn(&Path) -> bool,
    target: &Path,
 ) -> misstep::Result<()> {
-   let (link, file) = new_link()?;
-   let shell = link.vtable::<ShellLink>();
-   let persist = file.vtable::<PersistFile>();
-   let shortcut = wide(shortcut);
-   // SAFETY: a live `IPersistFile` and a NUL-terminated path; 0 is STGM_READ.
-   check(unsafe { (persist.load)(file.0, shortcut.as_ptr(), 0) }, "Load")?;
-   let mut path = [0u16; MAX_PATH as usize];
-   // SAFETY: a live `IShellLinkW` and a buffer of the length passed.
-   check(
-      unsafe {
-         (shell.get_path)(
-            link.0,
-            path.as_mut_ptr(),
-            i32::from(MAX_PATH),
-            ptr::null_mut(),
-            0,
-         )
-      },
-      "GetPath",
-   )?;
-   let old = PathBuf::from(OsString::from_wide(until_nul(&path)));
-   if !matches(&old) {
+   let shortcut = Shortcut::load(shortcut)?;
+   if !matches(&shortcut.target) {
       return Ok(());
    }
-   let mut icon = [0u16; MAX_PATH as usize];
-   let mut index = 0;
-   // SAFETY: a live `IShellLinkW`, a buffer of the length passed and an index
-   // slot.
-   check(
-      unsafe {
-         (shell.get_icon)(
-            link.0,
-            icon.as_mut_ptr(),
-            i32::from(MAX_PATH),
-            &raw mut index,
-         )
-      },
-      "GetIconLocation",
-   )?;
-   let target = wide(target);
-   let old = wide(&old);
-   // SAFETY: a live `IShellLinkW` and NUL-terminated strings.
-   unsafe {
-      check((shell.set_path)(link.0, target.as_ptr()), "SetPath")?;
-      // Without an icon of its own a shortcut shows its target's.
-      if until_nul(&icon).is_empty() {
-         check((shell.set_icon)(link.0, old.as_ptr(), 0), "SetIconLocation")?;
-      }
+   shortcut.set_target(target)?;
+   // Without an icon of its own a shortcut shows its target's.
+   if shortcut.icon.as_os_str().is_empty() {
+      shortcut.set_icon(&shortcut.target)?;
    }
-   // SAFETY: a live `IPersistFile`; null saves to the file it loaded.
-   check(unsafe { (persist.save)(file.0, ptr::null(), 1) }, "Save")
+   shortcut.save()
+}
+
+/// Points the icon of `shortcut` at `icon` when it starts `launcher` and its
+/// icon file is gone.
+fn repair_icon(shortcut: &Path, launcher: &Path, icon: &Path) -> misstep::Result<()> {
+   let shortcut = Shortcut::load(shortcut)?;
+   if !same_path(&shortcut.target, launcher)
+      || shortcut.icon.as_os_str().is_empty()
+      || shortcut.icon.exists()
+   {
+      return Ok(());
+   }
+   shortcut.set_icon(icon)?;
+   shortcut.save()
 }
 
 fn until_nul(units: &[u16]) -> &[u16] {

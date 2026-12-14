@@ -100,7 +100,7 @@ impl Guest {
    }
 
    fn design_node(&mut self, tag: u32, kind: PageKind) -> Result<Resource<Node>, ui::UiError> {
-      let node = NodeData::new(tag, container());
+      let node = NodeData::new(tag, pages::Made::Component(container()));
       lock(&node).design = Some(kind);
       self
          .table

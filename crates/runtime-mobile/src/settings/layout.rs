@@ -940,7 +940,8 @@ pub fn listings() -> Vec<(Listed, Listing, String)> {
          }
       }
    }
-   listings.retain(|(plugin, ..)| plugin.platform.supported());
+   // Desktop-only plugins stay listed, as on Sunbird, marked and without an
+   // Install button.
    listings
 }
 
@@ -1053,6 +1054,9 @@ pub fn browse_sections(
                trailing.push(switch(info.state.is_on(), Press::Toggle(index)));
             }
             trailing
+         },
+         None if !plugin.platform.supported() => {
+            vec![label("Desktop only", 14.0, 600, Color::Muted.argb())]
          },
          None => {
             vec![button(
@@ -1925,14 +1929,18 @@ fn listing_sheet(listing: Listing) -> Option<Tree> {
    let mut kids = vec![
       padded(info_block, [0.0, 8.0, 0.0, 0.0]),
       // The full-width Install, which asks first: the sheet closes and the
-      // install alert opens in its place.
-      button(
-         "Install",
-         Some(ICON_DOWNLOAD),
-         Variant::Primary,
-         true,
-         Press::Show(Overlay::ConfirmInstall(listing)),
-      ),
+      // install alert opens in its place. A desktop-only plugin offers none.
+      if plugin.platform.supported() {
+         button(
+            "Install",
+            Some(ICON_DOWNLOAD),
+            Variant::Primary,
+            true,
+            Press::Show(Overlay::ConfirmInstall(listing)),
+         )
+      } else {
+         label("Desktop only: Rusty can't run it", 16.0, 600, Color::Muted.argb())
+      },
       section("Details", details),
    ];
    // Valenced's channels: installs follow the one picked as it moves.

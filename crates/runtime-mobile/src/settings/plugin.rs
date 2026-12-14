@@ -121,6 +121,8 @@ fn setting_sections(index: usize, plugin: &PluginInfo) -> Vec<Tree> {
                *danger,
             ));
          },
+         // The runtime lists no shortcuts on phones.
+         Control::Shortcut { .. } => {},
          Control::Text(current) => {
             group.close(&mut sections, "", None);
             sections.push(field(current, InputKind::Text));
