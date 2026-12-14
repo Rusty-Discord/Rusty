@@ -64,7 +64,7 @@ Only these are official. Anything else (other APKs or IPAs, "Rusty Pro", paid ve
 
 ## Privacy and behavior
 
-- **Block Telemetry** (on by default): drops Discord's analytics and metrics uploads, and turns off the data use switches in **Data & Privacy** (improving Discord, personalization, sponsored content, third-party data).
+- **Block Telemetry** (on by default): drops Discord's analytics and metrics uploads, and turns off the data use switches in **Data & Privacy** (improving Discord, personalization, third-party data for Sponsored Content). Turning Block Telemetry off turns back on what it turned off.
 - Discord's bug reporter (screenshot or shake) is off unless you turn it on.
 - Discord's **Staff Settings** can be opened from Rusty's page.
 
@@ -180,7 +180,7 @@ The first card is **Block Telemetry**, Rusty's built-in privacy switch (see belo
 
 ## Browse
 
-**Browse** shows every plugin from your enabled repositories. Each has an **Install** button; tapping a plugin opens its sheet with its description, repository, id, format (JavaScript or WebAssembly), authors and permissions. Plugins that only run on Desktop Phoenix (about a third of Sunbird Plugins) are listed with **Desktop only** instead of Install. A plugin's authors' Discord profiles open in Discord.
+**Browse** shows every plugin from your enabled repositories. Each has an **Install** button; tapping a plugin opens its sheet with its description, repository, id, format (JavaScript or WebAssembly), authors and permissions. Plugins that only run on Desktop Phoenix (about a third of Sunbird Plugins) aren't listed. Some Sunbird plugins hide parts of Discord by their ids (No Ads hides `dm.nitro`, `dm.shop`, `dm.quests`); they work only on Discord builds that have those ids. A plugin's authors' Discord profiles open in Discord.
 
 ## Reload Required
 
@@ -265,7 +265,7 @@ Rusty paints the theme into Discord's own color tables, so every screen takes it
 - **Import a font file**: a `.ttf` or `.otf` from your phone.
 - **Font URL** > **Install font**: an `https://` link to a `.ttf` or `.otf`.
 
-Fonts apply after Discord restarts. Rusty asks to reload when you pick one.
+Fonts apply after Discord starts again. On Android Rusty restarts it; on iOS it closes Discord, and the new font shows when you open it.
 
 ## Icons
 
@@ -448,6 +448,17 @@ A plugin is one of two kinds:
 | Component plugin | Rust, compiled to WebAssembly | `<name>.wasm` | The `sunbird:plugin` WIT interfaces in [`wit/`](../../wit) through `sunbird-sdk` |
 
 Start with a script plugin unless you need Rust. Both install the same ways: from a repository on Browse, from a link, or from a file (`.js`, `.wasm`, or a `.zip` holding one, like Valenced's artifacts).
+
+## Use Discord's native elements
+
+Build every screen, sheet and setting from Discord's own components, so a plugin looks and behaves like the rest of Discord and follows its theme, fonts and the user's color theme:
+
+- Settings: `phoenix.settings.define` (switches, text, numbers, selects, sliders), which Rusty draws as Discord's rows.
+- Pages: groups of rows (`group`, `tableRow`, switch, checkbox and radio rows) and Discord's buttons, from [Pages](pages.md), or Valenced's names in `phoenix.ui.components` (`TableRowGroup`, `TableRow`, `TableSwitchRow`, `Button`, ...).
+- Feedback: `phoenix.ui.toast`, Discord's alerts and sheets; icons by their `ic_mana_*` names.
+- Colors: Discord's semantic colors, never fixed hex values, so themes recolor them.
+
+Draw a custom view (`view`, `text`, raw styles) only where no native component can do it, and say why in a comment next to it. Reviewers of the community repository ask for native components first.
 
 ## Where to start
 
@@ -730,7 +741,7 @@ Rusty reads only these lines (up to the first line of code), so a plugin written
 | `minSunbird` | `@min-sunbird` | no | The oldest Rusty loader it runs on, in the loader's dotted form (like `2026.12.08`). Older loaders refuse it, and updates needing a newer loader wait. |
 | `unlisted: true` | `@unlisted` | no | Rusty repository only: ships in dev builds, never on the site. |
 | `type: "theme"` | `@type theme` | no | A theme plugin: listed only under **Themes > Manage theme plugins**, never on Plugins or Browse. See [Themes](themes.md#marking-a-theme-plugin). |
-| `contains` | `@contains` (comma separated) | no | What it brings: `colors`, `icons`, `fonts`, `emojis` (any of them make it a theme plugin, and its card says **Contains: ...**), and `plugin` to keep a theme plugin on the Plugins page too. |
+| `contains` | `@contains` (comma separated) | no | What it brings: `colors`, `icons`, `fonts`, `emojis` (any of them make it a theme plugin, and its card says **Contains: ...**), and `plugin` to keep a theme plugin on the Plugins page too. Only theme plugins bring emojis: with `plugin`, `emojis` is dropped (the community build refuses both). |
 | `restart: true` | `@restart` | no | Its switch and settings apply only after Discord reloads: turning it on or off shows **Reload Required**, and **Not now** leaves a **Reload to apply changes** card on the Plugins page. A single setting can say the same with `restart: true` in `phoenix.settings.define`; leaving the plugin's page after changing it shows Reload Required. |
 
 ## Permissions
@@ -1051,6 +1062,8 @@ phoenix.onUnload(() => {
 
 # Pages with Discord's components
 
+Use these components for every page: a plugin built from them looks like Discord and follows themes. Custom views are for what no component can draw.
+
 A plugin can open a page of its own, built from the same components Discord's settings use: titled groups of rows, switch, checkbox and radio rows, rows with an arrow or a value, and Discord's buttons. Phones draw them from Discord's own layouts, so a plugin's page looks like the rest of Discord and like Valenced's `TableRowGroup`, `TableRow`, `TableSwitchRow`, `TableCheckboxRow`, `TableRadioGroup` and `Button`.
 
 Nothing here needs a change to Rusty: every plugin gets the same components.
@@ -1242,7 +1255,7 @@ Mark every theme plugin, so Rusty lists it in the right place before it ever run
 - In a Rust plugin, `kind: "theme"` in `sunbird_sdk::plugin!`, which writes `"type": "theme"` into its `sunbird:manifest` section.
 - In a repository index, `"type": "theme"` on its entry (`bundle-plugins.ts` copies it from the manifest).
 
-Say what it brings with `contains` (`// @contains colors, emojis`, or `"contains": ["colors", "emojis"]` in an index entry). Its card shows **Contains: Colors, Emojis**, and any of `colors`, `icons`, `fonts` or `emojis` marks it a theme plugin without `type`. Add `plugin` when it also does more than theming: it then shows on the Plugins page as well as under Themes.
+Say what it brings with `contains` (`// @contains colors, emojis`, or `"contains": ["colors", "emojis"]` in an index entry). Its card shows **Contains: Colors, Emojis**, and any of `colors`, `icons`, `fonts` or `emojis` marks it a theme plugin without `type`. Add `plugin` when it also does more than theming: it then shows on the Plugins page as well as under Themes. Emoji packs come only from theme plugins, so a plugin marked `plugin` can't list `emojis`.
 
 A plugin marked this way shows **only** under **Themes > Manage theme plugins**, and its **+** (Browse Theme Plugins) is the only place that lists it. It never shows on the **Plugins** page or on **Plugins > Browse**, like Valenced's `claimPlugins`. A plugin that isn't marked still moves there from its first `register` call.
 
@@ -2783,6 +2796,7 @@ Write a report with:
 | Sending messages automatically | Only send because the user typed or pressed something. |
 | `export default function start()` | Top-level code runs on start; there is no `start` export. |
 | Putting the plugin in one file without a manifest | Always `manifest.ts` and `src/index.ts`. |
+| A page of custom `view` and `text` nodes with fixed colors | Discord's components: `group`, `tableRow`, switch and radio rows, `button` ([Pages](pages.md)), and `phoenix.settings.define` for settings. Custom views only where no native component fits. |
 | A guessed icon like `res://ic_trash` | A known name, like `res://ic_mana_trash` (list in Pattern F). |
 
 

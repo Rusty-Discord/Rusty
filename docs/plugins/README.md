@@ -11,6 +11,17 @@ A plugin is one of two kinds:
 
 Start with a script plugin unless you need Rust. Both install the same ways: from a repository on Browse, from a link, or from a file (`.js`, `.wasm`, or a `.zip` holding one, like Valenced's artifacts).
 
+## Use Discord's native elements
+
+Build every screen, sheet and setting from Discord's own components, so a plugin looks and behaves like the rest of Discord and follows its theme, fonts and the user's color theme:
+
+- Settings: `phoenix.settings.define` (switches, text, numbers, selects, sliders), which Rusty draws as Discord's rows.
+- Pages: groups of rows (`group`, `tableRow`, switch, checkbox and radio rows) and Discord's buttons, from [Pages](pages.md), or Valenced's names in `phoenix.ui.components` (`TableRowGroup`, `TableRow`, `TableSwitchRow`, `Button`, ...).
+- Feedback: `phoenix.ui.toast`, Discord's alerts and sheets; icons by their `ic_mana_*` names.
+- Colors: Discord's semantic colors, never fixed hex values, so themes recolor them.
+
+Draw a custom view (`view`, `text`, raw styles) only where no native component can do it, and say why in a comment next to it. Reviewers of the community repository ask for native components first.
+
 ## Where to start
 
 | You want to | Read |

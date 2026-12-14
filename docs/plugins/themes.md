@@ -50,7 +50,7 @@ Mark every theme plugin, so Rusty lists it in the right place before it ever run
 - In a Rust plugin, `kind: "theme"` in `sunbird_sdk::plugin!`, which writes `"type": "theme"` into its `sunbird:manifest` section.
 - In a repository index, `"type": "theme"` on its entry (`bundle-plugins.ts` copies it from the manifest).
 
-Say what it brings with `contains` (`// @contains colors, emojis`, or `"contains": ["colors", "emojis"]` in an index entry). Its card shows **Contains: Colors, Emojis**, and any of `colors`, `icons`, `fonts` or `emojis` marks it a theme plugin without `type`. Add `plugin` when it also does more than theming: it then shows on the Plugins page as well as under Themes.
+Say what it brings with `contains` (`// @contains colors, emojis`, or `"contains": ["colors", "emojis"]` in an index entry). Its card shows **Contains: Colors, Emojis**, and any of `colors`, `icons`, `fonts` or `emojis` marks it a theme plugin without `type`. Add `plugin` when it also does more than theming: it then shows on the Plugins page as well as under Themes. Emoji packs come only from theme plugins, so a plugin marked `plugin` can't list `emojis`.
 
 A plugin marked this way shows **only** under **Themes > Manage theme plugins**, and its **+** (Browse Theme Plugins) is the only place that lists it. It never shows on the **Plugins** page or on **Plugins > Browse**, like Valenced's `claimPlugins`. A plugin that isn't marked still moves there from its first `register` call.
 

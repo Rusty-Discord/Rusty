@@ -8,7 +8,7 @@ The first card is **Block Telemetry**, Rusty's built-in privacy switch (see belo
 
 ## Browse
 
-**Browse** shows every plugin from your enabled repositories. Each has an **Install** button; tapping a plugin opens its sheet with its description, repository, id, format (JavaScript or WebAssembly), authors and permissions. Plugins that only run on Desktop Phoenix (about a third of Sunbird Plugins) are listed with **Desktop only** instead of Install. A plugin's authors' Discord profiles open in Discord.
+**Browse** shows every plugin from your enabled repositories. Each has an **Install** button; tapping a plugin opens its sheet with its description, repository, id, format (JavaScript or WebAssembly), authors and permissions. Plugins that only run on Desktop Phoenix (about a third of Sunbird Plugins) aren't listed. Some Sunbird plugins hide parts of Discord by their ids (No Ads hides `dm.nitro`, `dm.shop`, `dm.quests`); they work only on Discord builds that have those ids. A plugin's authors' Discord profiles open in Discord.
 
 ## Reload Required
 

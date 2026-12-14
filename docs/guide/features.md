@@ -22,7 +22,7 @@
 
 ## Privacy and behavior
 
-- **Block Telemetry** (on by default): drops Discord's analytics and metrics uploads, and turns off the data use switches in **Data & Privacy** (improving Discord, personalization, sponsored content, third-party data).
+- **Block Telemetry** (on by default): drops Discord's analytics and metrics uploads, and turns off the data use switches in **Data & Privacy** (improving Discord, personalization, third-party data for Sponsored Content). Turning Block Telemetry off turns back on what it turned off.
 - Discord's bug reporter (screenshot or shake) is off unless you turn it on.
 - Discord's **Staff Settings** can be opened from Rusty's page.
 

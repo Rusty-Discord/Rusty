@@ -296,4 +296,5 @@ Write a report with:
 | Sending messages automatically | Only send because the user typed or pressed something. |
 | `export default function start()` | Top-level code runs on start; there is no `start` export. |
 | Putting the plugin in one file without a manifest | Always `manifest.ts` and `src/index.ts`. |
+| A page of custom `view` and `text` nodes with fixed colors | Discord's components: `group`, `tableRow`, switch and radio rows, `button` ([Pages](pages.md)), and `phoenix.settings.define` for settings. Custom views only where no native component fits. |
 | A guessed icon like `res://ic_trash` | A known name, like `res://ic_mana_trash` (list in Pattern F). |

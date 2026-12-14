@@ -41,7 +41,7 @@ Rusty reads only these lines (up to the first line of code), so a plugin written
 | `minSunbird` | `@min-sunbird` | no | The oldest Rusty loader it runs on, in the loader's dotted form (like `2026.12.08`). Older loaders refuse it, and updates needing a newer loader wait. |
 | `unlisted: true` | `@unlisted` | no | Rusty repository only: ships in dev builds, never on the site. |
 | `type: "theme"` | `@type theme` | no | A theme plugin: listed only under **Themes > Manage theme plugins**, never on Plugins or Browse. See [Themes](themes.md#marking-a-theme-plugin). |
-| `contains` | `@contains` (comma separated) | no | What it brings: `colors`, `icons`, `fonts`, `emojis` (any of them make it a theme plugin, and its card says **Contains: ...**), and `plugin` to keep a theme plugin on the Plugins page too. |
+| `contains` | `@contains` (comma separated) | no | What it brings: `colors`, `icons`, `fonts`, `emojis` (any of them make it a theme plugin, and its card says **Contains: ...**), and `plugin` to keep a theme plugin on the Plugins page too. Only theme plugins bring emojis: with `plugin`, `emojis` is dropped (the community build refuses both). |
 | `restart: true` | `@restart` | no | Its switch and settings apply only after Discord reloads: turning it on or off shows **Reload Required**, and **Not now** leaves a **Reload to apply changes** card on the Plugins page. A single setting can say the same with `restart: true` in `phoenix.settings.define`; leaving the plugin's page after changing it shows Reload Required. |
 
 ## Permissions

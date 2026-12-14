@@ -14,7 +14,7 @@ Rusty paints the theme into Discord's own color tables, so every screen takes it
 - **Import a font file**: a `.ttf` or `.otf` from your phone.
 - **Font URL** > **Install font**: an `https://` link to a `.ttf` or `.otf`.
 
-Fonts apply after Discord restarts. Rusty asks to reload when you pick one.
+Fonts apply after Discord starts again. On Android Rusty restarts it; on iOS it closes Discord, and the new font shows when you open it.
 
 ## Icons
 

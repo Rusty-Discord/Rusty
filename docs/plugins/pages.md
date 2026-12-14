@@ -1,5 +1,7 @@
 # Pages with Discord's components
 
+Use these components for every page: a plugin built from them looks like Discord and follows themes. Custom views are for what no component can draw.
+
 A plugin can open a page of its own, built from the same components Discord's settings use: titled groups of rows, switch, checkbox and radio rows, rows with an arrow or a value, and Discord's buttons. Phones draw them from Discord's own layouts, so a plugin's page looks like the rest of Discord and like Valenced's `TableRowGroup`, `TableRow`, `TableSwitchRow`, `TableCheckboxRow`, `TableRadioGroup` and `Button`.
 
 Nothing here needs a change to Rusty: every plugin gets the same components.
