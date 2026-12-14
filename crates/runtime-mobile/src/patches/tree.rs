@@ -734,7 +734,6 @@ const RADII: [Prop; 5] = [
    Prop::RADIUS_BOTTOM_LEFT,
    Prop::RADIUS_BOTTOM_RIGHT,
 ];
-const ICON_CHECK: &str = "res://ic_mana_checkmark_large";
 
 /// A row the group rounds, so it keeps no corners of its own.
 fn square(draft: &mut Draft) {
