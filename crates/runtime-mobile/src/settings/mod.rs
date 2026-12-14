@@ -176,6 +176,9 @@ pub enum ReloadFor {
    /// Plugins whose change applies only after a reload, by
    /// [`phoenix_runtime::pending_restart`].
    Restart,
+   /// A setting Discord reads only when it starts: Staff Settings, bug
+   /// reports.
+   Setting,
 }
 
 /// Plugins are named by their index in [`phoenix_runtime::plugins`] as of the

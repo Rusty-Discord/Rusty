@@ -479,15 +479,11 @@ fn press(pressed: Press) {
       },
       Press::ToggleStaff => {
          phoenix_runtime::set_staff_enabled(!phoenix_runtime::staff_enabled());
+         ask_reload(ReloadFor::Setting);
       },
       Press::ToggleBugReports => {
-         let on = !crate::bug_reports::enabled();
-         crate::bug_reports::set_enabled(on);
-         toast(if on {
-            "Bug reports turn on after a relaunch"
-         } else {
-            "Bug reports turn off after a relaunch"
-         });
+         crate::bug_reports::set_enabled(!crate::bug_reports::enabled());
+         ask_reload(ReloadFor::Setting);
       },
       Press::OpenInstall | Press::OpenInstallThemes => repos::fetch_all(false),
       Press::ToggleTelemetry => {

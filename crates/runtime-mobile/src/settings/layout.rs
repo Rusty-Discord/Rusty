@@ -724,7 +724,7 @@ pub fn main_sections() -> Vec<Tree> {
       table_row(
          Some(ICON_HAMMER),
          "Staff Settings",
-         Some("Allows accessing Discord's Staff Settings. Relaunch Discord to apply."),
+         Some("Allows accessing Discord's Staff Settings. Applies after a reload."),
          Some(switch(phoenix_runtime::staff_enabled(), Press::ToggleStaff)),
          Some(Press::ToggleStaff),
       ),
@@ -733,7 +733,7 @@ pub fn main_sections() -> Vec<Tree> {
          "Discord bug reports",
          Some(
             "Lets Discord start a bug report when you take a screenshot or shake your phone. \
-             Off unless you turn it on here. Relaunch Discord to apply.",
+             Off unless you turn it on here. Applies after a reload.",
          ),
          Some(switch(crate::bug_reports::enabled(), Press::ToggleBugReports)),
          Some(Press::ToggleBugReports),
@@ -2379,6 +2379,7 @@ pub fn overlay(overlay: Overlay, plugins: &[PluginInfo], filters: &Filters) -> O
             ReloadFor::Font => "The new font reaches every screen",
             ReloadFor::Theming => "Theme changes reach every screen",
             ReloadFor::Plugins | ReloadFor::Restart => "Discord and every plugin start fresh",
+            ReloadFor::Setting => "This setting applies",
          };
          let when = if reason == ReloadFor::Plugins { "." } else { " once Discord reloads." };
          let how = format!("{when} Reload now?");
