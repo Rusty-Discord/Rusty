@@ -13,9 +13,17 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ios:
-    runs-on: macos-15-intel
+    # Apple silicon builds about three times faster than Intel. If GitHub runs
+    # short of these runners again and drops queued jobs, go back to
+    # macos-15-intel, which cross-compiles the same.
+    runs-on: macos-15
     env:
       IPHONEOS_DEPLOYMENT_TARGET: '16.0'
+      # Branch builds only check that everything compiles: parallel codegen
+      # without LTO finishes much sooner. Releases (main, beta) keep the full
+      # optimization.
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta') && '1' || '16' }}
+      CARGO_PROFILE_RELEASE_LTO: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta') && 'thin' || 'off' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

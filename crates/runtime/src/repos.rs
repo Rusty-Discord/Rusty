@@ -55,6 +55,12 @@ pub const SUNBIRD_PLUGINS: &str = "https://assets.sunbird.tools/plugins/index.js
 /// which every install starts with as a repository the user may remove.
 pub const COMMUNITY_PLUGINS: &str =
    "https://rusty-discord.github.io/rusty-community-plugins/index.json";
+/// Sunbird Plugins its index doesn't mark desktop-only, though everything they
+/// do is desktop-only: tweaks and hidden ids (`dm.nitro`, `composer.gift`,
+/// `dm.call`) only Desktop Phoenix has. On a phone they load and do nothing.
+const DESKTOP_IN_PRACTICE: [&str; 4] =
+   ["always-super", "hide-composer-buttons", "no-accidental-calls", "no-ads"];
+
 /// Where [`COMMUNITY_PLUGINS`] was before GitHub Pages served it. It still
 /// serves the same index, so installs that have it keep it (their plugins
 /// update from it), and it counts as having offered the new address.
@@ -527,12 +533,17 @@ impl Entry {
             .map(String::as_str)
             .chain(self.kind.as_deref()),
       );
+      let platform = if index == SUNBIRD_PLUGINS && DESKTOP_IN_PRACTICE.contains(&self.name.as_str()) {
+         crate::PluginPlatform::AnyOf(vec!["desktop".to_owned()])
+      } else {
+         self.platform
+      };
       Ok(Listed {
          authors: people(self.author.as_deref(), &self.contributors),
          name: self.name,
          description: self.description,
          warning: self.warning.filter(|warning| !warning.is_empty()),
-         platform: self.platform,
+         platform,
          format,
          repo: Some(index.to_owned()),
          download: Some(download),

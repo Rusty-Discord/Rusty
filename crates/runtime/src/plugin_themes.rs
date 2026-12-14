@@ -262,9 +262,11 @@ pub mod contents {
 
    /// The bits `words` name: `colors`, `icons`, `fonts`, `emojis` (singular
    /// or with `-pack` too) and `plugin`. Other words are left out.
+   /// Emoji packs come only from theme plugins: a plugin that is also a
+   /// plugin (`plugin`) can't bring emojis.
    #[must_use]
    pub fn parse<'a>(words: impl IntoIterator<Item = &'a str>) -> u8 {
-      words.into_iter().fold(0, |bits, word| {
+      let bits = words.into_iter().fold(0, |bits, word| {
          let word = word.trim().to_ascii_lowercase();
          let word = word.trim_end_matches("-pack").trim_end_matches("-packs");
          bits
@@ -276,7 +278,8 @@ pub mod contents {
                "plugin" | "plugins" => PLUGIN,
                _ => 0,
             }
-      })
+      });
+      if bits & PLUGIN == 0 { bits } else { bits & !EMOJIS }
    }
 
    /// The names of `bits`' theme kinds, for a card's line.

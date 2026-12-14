@@ -34,6 +34,7 @@ const FLAG_ACTIVITY_NEW_TASK: i32 = 0x1000_0000;
 const PACKAGE_MANAGER: Class = class!(android::content::pm::PackageManager);
 const COMPONENT_NAME: Class = class!(android::content::ComponentName);
 const OBJECT: Class = class!(java::lang::Object);
+const URI: Class = class!(android::net::Uri);
 const CONNECTIVITY_MANAGER: Class = class!(android::net::ConnectivityManager);
 
 /// The app's real `files` directory from `Application.getFilesDir()`, which
@@ -75,6 +76,101 @@ pub fn files_dir() -> Option<PathBuf> {
       result
          .inspect_err(|err| log::warn!("install: getFilesDir failed: {err}"))
          .ok()
+   }
+}
+
+/// Opens `url` (a `discord://` link) in this Discord, never another Discord
+/// app on the phone: its own launcher activity, given the link, as when the
+/// link is tapped elsewhere.
+pub fn open_here(url: &str) -> Result<(), String> {
+   let url = CString::new(url).map_err(|err| err.to_string())?;
+   let env = jvm::env().ok_or("no JNI env")?;
+   // SAFETY: `env` is this thread's, and every reference made here is local
+   // to the frame popped below. Each call's exception is checked before its
+   // result is used.
+   unsafe {
+      if jni!(env, PushLocalFrame, 16) != 0 {
+         return Err(failure(env, "out of local references"));
+      }
+      let result = application(env).and_then(|app| {
+         let app_class = jni!(env, GetObjectClass, app);
+         let package_name = method(env, app_class, c"getPackageName", signature!(() -> STRING))?;
+         let package = checked(
+            env,
+            jni!(env, CallObjectMethodA, app, package_name, ptr::null()),
+            "no package name",
+         )?;
+         let get_manager = method(
+            env,
+            app_class,
+            c"getPackageManager",
+            signature!(() -> PACKAGE_MANAGER),
+         )?;
+         let manager = checked(
+            env,
+            jni!(env, CallObjectMethodA, app, get_manager, ptr::null()),
+            "no package manager",
+         )?;
+         let launch_intent = method(
+            env,
+            PACKAGE_MANAGER.find(env)?,
+            c"getLaunchIntentForPackage",
+            signature!((STRING) -> INTENT),
+         )?;
+         let intent = checked(
+            env,
+            jni!(
+               env,
+               CallObjectMethodA,
+               manager,
+               launch_intent,
+               [jvalue { l: package }].as_ptr()
+            ),
+            "Discord has no launcher activity",
+         )?;
+         let uri_class = URI.find(env)?;
+         let parse = jvm::static_method(env, uri_class, c"parse", signature!((STRING) -> URI))?;
+         let text = jni!(env, NewStringUTF, url.as_ptr());
+         let uri = checked(
+            env,
+            jni!(env, CallStaticObjectMethodA, uri_class, parse, [jvalue { l: text }].as_ptr()),
+            "not a link",
+         )?;
+         let intent_class = INTENT.find(env)?;
+         let set_action =
+            method(env, intent_class, c"setAction", signature!((STRING) -> INTENT))?;
+         let view = jni!(env, NewStringUTF, c"android.intent.action.VIEW".as_ptr());
+         jni!(env, CallObjectMethodA, intent, set_action, [jvalue { l: view }].as_ptr());
+         let set_data = method(env, intent_class, c"setData", signature!((URI) -> INTENT))?;
+         jni!(env, CallObjectMethodA, intent, set_data, [jvalue { l: uri }].as_ptr());
+         let add_flags = method(env, intent_class, c"addFlags", signature!((int) -> INTENT))?;
+         jni!(
+            env,
+            CallObjectMethodA,
+            intent,
+            add_flags,
+            [jvalue {
+               i: FLAG_ACTIVITY_NEW_TASK,
+            }]
+            .as_ptr()
+         );
+         if jni!(env, ExceptionCheck) {
+            return Err(failure(env, "could not make the Intent"));
+         }
+         let start = method(
+            env,
+            app_class,
+            c"startActivity",
+            signature!((INTENT) -> void),
+         )?;
+         jni!(env, CallVoidMethodA, app, start, [jvalue { l: intent }].as_ptr());
+         if jni!(env, ExceptionCheck) {
+            return Err(failure(env, "Discord didn't open the link"));
+         }
+         Ok(())
+      });
+      jni!(env, PopLocalFrame, ptr::null_mut());
+      result
    }
 }
 

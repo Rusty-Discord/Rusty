@@ -85,6 +85,8 @@ const ICON_FILE: &str = "res://ic_mana_file_up";
 /// plugin by the repository's and its own index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Listing {
+   /// Rusty's own catalog, which lists nothing today; kept for when it does.
+   #[allow(dead_code, reason = "the catalog is empty, see `update::catalog`")]
    Catalog(usize),
    Repo(usize, usize),
 }

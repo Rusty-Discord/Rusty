@@ -50,6 +50,62 @@ pub fn relaunch() -> Result<(), String> {
       Ok(())
    }
 }
+/// Starts Discord as a new process, for what loads once a process (fonts).
+/// Android starts it again; iOS can't, so Discord closes for the user to open.
+pub fn relaunch_fully() -> Result<(), String> {
+   #[cfg(target_os = "android")]
+   {
+      install::restart()
+   }
+   #[cfg(not(target_os = "android"))]
+   {
+      // SAFETY: signals this process only, as `relaunch` does.
+      unsafe { libc::kill(libc::getpid(), libc::SIGKILL) };
+      Ok(())
+   }
+}
+
+/// Opens a `discord://` link inside this Discord, as if the app had been
+/// opened with it, never in another Discord app on the phone.
+pub fn open_in_discord(url: &str) -> Result<(), String> {
+   #[cfg(target_os = "android")]
+   {
+      install::open_here(url)
+   }
+   #[cfg(not(target_os = "android"))]
+   {
+      use phoenix_wire::{
+         HostCall,
+         Value,
+      };
+
+      use crate::host::{
+         Event,
+         Field,
+      };
+      let Some(table) = host::table() else {
+         return picker::open(url);
+      };
+      let (Some(event), Some(key)) = (table.event(Event::Link), table.key(Field::Url)) else {
+         return picker::open(url);
+      };
+      let mut frame = HostCall {
+         module: 0,
+         method: event,
+         args:   Value::Obj(vec![(key, Value::Str(url.to_owned()))]),
+         body:   Vec::new(),
+      }
+      .encode();
+      // A host event is laid out like a call, with kind 3.
+      if let Some(kind) = frame.first_mut() {
+         *kind = 3;
+      }
+      // From the settings worker, not the guest thread: wake it to deliver.
+      bridge::dispatch_deferred(frame);
+      Ok(())
+   }
+}
+
 /// The Discord channel each new Rusty IPA is posted in, as a link Discord
 /// opens itself. iOS has no in-app installer, so its updates come from there.
 pub const IPA_CHANNEL: &str = "discord://-/channels/1580856681770917928/1581611873961513021";
@@ -57,7 +113,7 @@ pub const IPA_CHANNEL: &str = "discord://-/channels/1580856681770917928/15816118
 /// Takes the user to where a new Rusty comes from on iOS: the IPA channel,
 /// inside Discord. GitHub only when Discord can't open it.
 pub fn open_ios_update() {
-   if let Err(err) = picker::open(IPA_CHANNEL) {
+   if let Err(err) = open_in_discord(IPA_CHANNEL) {
       log::error!("opening the IPA channel: {err}");
       if let Err(err) = picker::open(phoenix_runtime::update::SITE) {
          log::error!("opening {}: {err}", phoenix_runtime::update::SITE);

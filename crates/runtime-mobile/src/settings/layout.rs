@@ -959,12 +959,13 @@ pub fn listings() -> Vec<(Listed, Listing, String)> {
       }
       if let Fetch::Loaded(listed) = &repo.state {
          for (index, plugin) in listed.iter().enumerate() {
-            listings.push((plugin.clone(), Listing::Repo(repo_index, index), repo.label()));
+            // Plugins that can't run on a phone aren't offered at all.
+            if plugin.platform.supported() {
+               listings.push((plugin.clone(), Listing::Repo(repo_index, index), repo.label()));
+            }
          }
       }
    }
-   // Desktop-only plugins stay listed, as on Sunbird, marked and without an
-   // Install button.
    listings
 }
 
@@ -1199,16 +1200,13 @@ fn updates_sheet() -> Tree {
 
 /// Valenced's Advanced page: add a repository, the repositories, updates.
 pub fn advanced_sections(repo_draft: &str, install_draft: &str) -> Vec<Tree> {
-   let mut add = button(
+   let add = button(
       "Add repository",
       None,
       Variant::Primary,
       true,
       Press::AddRepo,
    );
-   if repo_draft.trim().is_empty() {
-      add.set(prop!("opacity"), Some(Value::F64(0.5)));
-   }
    let mut repo_rows = Vec::new();
    for (index, repo) in repos::list().iter().enumerate() {
       let detail = match &repo.state {
@@ -2358,6 +2356,22 @@ pub fn overlay(overlay: Overlay, plugins: &[PluginInfo], filters: &Filters) -> O
             ],
          ))
       },
+      // Fonts load once a process: an in-place reload keeps the old one, so
+      // iOS closes Discord for it, to open again by hand.
+      Overlay::ConfirmReload(ReloadFor::Font) if cfg!(target_os = "ios") => {
+         Some(alert(
+            "Close Discord?",
+            vec![confirm_text(
+               "The new font shows once Discord starts again. ",
+               "",
+               "Close it now, then open it again.",
+            )],
+            vec![
+               alert_button("Close Discord", Variant::Primary, Press::Confirm(overlay)),
+               alert_button("Later", Variant::Secondary, Press::CloseOverlay),
+            ],
+         ))
+      },
       Overlay::ConfirmReload(reason) => {
          let what = match reason {
             ReloadFor::Colors => "The new colors reach every screen",
@@ -2714,10 +2728,7 @@ pub fn theme_icons_sections(draft: &str) -> Vec<Tree> {
       }
       rows.push(pack_row);
    }
-   let mut add = button("Add icon pack", None, Variant::Primary, true, Press::AddIconPack);
-   if draft.trim().is_empty() {
-      add.set(prop!("opacity"), Some(Value::F64(0.5)));
-   }
+   let add = button("Add icon pack", None, Variant::Primary, true, Press::AddIconPack);
    // The packs to pick first, then the file or link that adds another.
    vec![
       section("Icon packs", rows),
@@ -2811,10 +2822,7 @@ pub fn theme_emojis_sections(draft: &str) -> Vec<Tree> {
       None,
       Some(Press::ImportEmojiPack),
    )]));
-   let mut add = button("Add emoji pack", None, Variant::Primary, true, Press::AddEmojiPack);
-   if draft.trim().is_empty() {
-      add.set(prop!("opacity"), Some(Value::F64(0.5)));
-   }
+   let add = button("Add emoji pack", None, Variant::Primary, true, Press::AddEmojiPack);
    sections.push(column(12.0, vec![
       header("Emoji pack URL"),
       text_field(
@@ -2830,11 +2838,8 @@ pub fn theme_emojis_sections(draft: &str) -> Vec<Tree> {
 }
 
 pub fn theme_fonts_sections(draft: &str) -> Vec<Tree> {
-   let mut add =
+   let add =
       button("Install font", Some(ICON_DOWNLOAD), Variant::Primary, true, Press::AddFont);
-   if draft.trim().is_empty() {
-      add.set(prop!("opacity"), Some(Value::F64(0.5)));
-   }
    vec![
       section("Fonts", vec![
          table_row(

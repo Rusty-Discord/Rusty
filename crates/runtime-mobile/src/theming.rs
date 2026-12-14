@@ -753,7 +753,7 @@ fn transform(theme: &ColorTheme, argb: u32) -> u32 {
 }
 
 fn recolor_value(theme: &ColorTheme, value: &mut Value, cache: &mut HashMap<u32, u32>) -> bool {
-   let mut recolor = |argb: u32| *cache.entry(argb).or_insert_with(|| transform(theme, argb));
+   let mut recolor = |argb: u32| *cache.entry(argb).or_insert_with(|| batch_transform(theme, argb));
    match value {
       Value::I64(color) => {
          #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "ARGB")]
@@ -899,7 +899,7 @@ fn recolor_program(theme: &ColorTheme, words: &mut [i32], cache: &mut HashMap<u3
       }
       for word in &mut entry[1..3] {
          let old = word.cast_unsigned();
-         let new = *cache.entry(old).or_insert_with(|| transform(theme, old));
+         let new = *cache.entry(old).or_insert_with(|| batch_transform(theme, old));
          *word = new.cast_signed();
          changed |= new != old;
       }
@@ -976,11 +976,23 @@ fn changes_colors(theme: &ColorTheme) -> bool {
 }
 
 /// Whether the picked theme recolors each UI batch. Where Discord's color
-/// tables were found the theme is painted into them instead, once for every
-/// screen, so a batch keeps its colors: recoloring it too would apply the
-/// theme twice.
+/// tables were found the theme is painted into them, and a batch only takes
+/// the accent over the blurple Discord writes as a literal color (the
+/// selected profile tab's text), see [`batch_transform`].
 fn recolors(theme: &ColorTheme) -> bool {
-   changes_colors(theme) && !crate::themes::supported()
+   changes_colors(theme)
+}
+
+/// [`transform`] for a color in a UI batch. With the color tables painted,
+/// surfaces and text already carry the theme, and tinting them again would
+/// darken them twice, so only Discord's blurple takes the accent.
+fn batch_transform(theme: &ColorTheme, argb: u32) -> u32 {
+   if crate::themes::supported() {
+      let accent_only = ColorTheme { tint: None, ..*theme };
+      transform(&accent_only, argb)
+   } else {
+      transform(theme, argb)
+   }
 }
 
 /// `argb` as the picked color theme paints Discord's color tables.
@@ -1005,24 +1017,6 @@ fn watch_theme_plugins() {
          }
       }
    });
-}
-
-/// `argb` in the picked theme, for colors Rusty hands Phoenix outside a UI
-/// batch's props (a motion slot's color, the host's theme).
-#[must_use]
-pub fn recolor(argb: u32) -> u32 {
-   let theme = colors();
-   if !recolors(theme) {
-      return argb;
-   }
-   let mut guard = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
-   if guard.as_ref().is_none_or(|(id, _)| *id != theme.id) {
-      *guard = Some((theme.id, HashMap::new()));
-   }
-   match guard.as_mut() {
-      Some((_, cache)) => *cache.entry(argb).or_insert_with(|| transform(theme, argb)),
-      None => transform(theme, argb),
-   }
 }
 
 /// `props` with their colors in the picked theme. A switch springs its

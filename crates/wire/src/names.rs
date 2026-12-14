@@ -66,16 +66,19 @@ pub enum Event {
    Timer,
    Ws,
    Appearance,
+   /// A link the app was opened with, which Discord routes itself.
+   Link,
 }
 
 impl Event {
-   pub const ALL: [Self; 6] = [
+   pub const ALL: [Self; 7] = [
       Self::Http,
       Self::Picked,
       Self::Read,
       Self::Timer,
       Self::Ws,
       Self::Appearance,
+      Self::Link,
    ];
 
    #[must_use]
@@ -87,6 +90,7 @@ impl Event {
          Self::Timer => "@timer",
          Self::Ws => "@ws",
          Self::Appearance => "@appearance",
+         Self::Link => "@link",
       }
    }
 }

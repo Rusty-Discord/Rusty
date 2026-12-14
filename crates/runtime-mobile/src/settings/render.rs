@@ -332,19 +332,11 @@ impl Settings {
                },
                _ => Vec::new(),
             };
-            let was_empty = self.draft(field).trim().is_empty();
-            let now_empty = draft.trim().is_empty();
             self.drafts.insert(field, draft);
-            // The search bars filter as they change, and the Add buttons dim
-            // while their field is empty, so they redraw when it fills or
-            // empties.
-            let dims = matches!(
-               field,
-               Field::AddRepo | Field::IconPack | Field::EmojiPack | Field::FontUrl
-            );
-            if matches!(field, Field::SearchPlugins | Field::SearchBrowse)
-               || (dims && was_empty != now_empty)
-            {
+            // The search bars filter as they change. Nothing else redraws on
+            // a draft: a redraw while a field loses focus replaced the button
+            // being tapped, so the first tap on Add was lost.
+            if matches!(field, Field::SearchPlugins | Field::SearchBrowse) {
                ops.extend(self.rerender_all(None));
             }
             ops

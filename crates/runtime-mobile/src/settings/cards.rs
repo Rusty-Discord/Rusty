@@ -73,13 +73,6 @@ pub fn column(gap: f64, kids: Vec<Tree>) -> Tree {
    )
 }
 
-/// A paragraph across its parent.
-pub fn line(value: &str, color: i64) -> Tree {
-   let mut node = label(value, 14.0, 400, color);
-   node.set(prop!("width"), Some(Value::Str("fill".to_owned())));
-   node
-}
-
 pub fn label(value: &str, size: f64, weight: i32, color: i64) -> Tree {
    node(
       ViewKind::Text,

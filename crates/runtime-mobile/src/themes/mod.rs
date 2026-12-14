@@ -5,6 +5,11 @@
 //! slot list Sunbird ships, and every other part of Sunbird runs as before.
 //! Painting always starts from Phoenix's stock colors, so applying the same
 //! theme twice changes nothing and no theme is exactly stock.
+//!
+//! Rusty paints its own color themes here and keeps its own Themes pages, so
+//! Sunbird's page helpers (health, looks import and download) stay unused;
+//! they are kept as Sunbird has them, so upstream changes merge cleanly.
+#![allow(dead_code, reason = "Sunbird's Themes page helpers, unused by Rusty's pages")]
 
 mod live;
 pub mod looks;

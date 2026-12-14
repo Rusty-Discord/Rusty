@@ -325,9 +325,14 @@ fn press(pressed: Press) {
                },
             }
          });
-         if let Some(url) = url
-            && let Err(err) = crate::picker::open(&url)
-         {
+         let opened = url.map(|url| {
+            if url.starts_with("discord://") {
+               crate::open_in_discord(&url)
+            } else {
+               crate::picker::open(&url)
+            }
+         });
+         if let Some(Err(err)) = opened {
             toast(&format!("Couldn't open it: {err}"));
          }
       },
@@ -622,9 +627,14 @@ fn confirm(overlay: Overlay) {
             }
          }
       },
-      Overlay::ConfirmReload(_) => {
+      Overlay::ConfirmReload(reason) => {
          phoenix_runtime::clear_pending_restart();
-         if let Err(err) = crate::relaunch() {
+         let relaunched = if reason == ReloadFor::Font {
+            crate::relaunch_fully()
+         } else {
+            crate::relaunch()
+         };
+         if let Err(err) = relaunched {
             toast(&format!("Couldn't reload Discord: {err}"));
          }
       },
