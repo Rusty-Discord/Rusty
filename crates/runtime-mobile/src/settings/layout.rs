@@ -94,7 +94,6 @@ const ICON_ERROR: &str = "res://ic_mana_circle_error";
 const ICON_CIRCLE_CHECK: &str = "res://ic_mana_circle_check";
 const ICON_CIRCLE_X: &str = "res://ic_mana_circle_x";
 const ICON_TAG: &str = "res://ic_mana_tag";
-const ICON_HEART: &str = "res://ic_mana_heart";
 const ICON_ARROW_UP: &str = "res://ic_mana_arrow_small_up";
 const ICON_ARROW_DOWN: &str = "res://ic_mana_arrow_small_down";
 const ICON_COPY: &str = "res://ic_mana_copy";
@@ -649,26 +648,8 @@ pub fn entry_section(plugins: &[PluginInfo]) -> Tree {
 // ---------------------------------------------------------------------------
 // Pages.
 
-/// Valenced's main page: support card, Rusty, versions, actions, developer.
+/// Valenced's main page: Rusty, versions, actions, developer.
 pub fn main_sections() -> Vec<Tree> {
-   let support = surface(
-      vec![
-         label("Support Rusty", 24.0, 700, Color::Text.argb()),
-         text_fill(
-            "You can support the development of Rusty by contributing!",
-            18.0,
-            400,
-            Color::Text.argb(),
-         ),
-         row(12.0, vec![
-            button("Contribute", Some(ICON_HEART), Variant::Primary, false, Press::OpenSite),
-            grow(spacer(0.0)),
-         ]),
-      ],
-      20.0,
-      14.0,
-      20.0,
-   );
    let hooks = if cfg!(target_os = "ios") {
       "RustyLoader (libphoenix.dylib)"
    } else {
@@ -676,7 +657,6 @@ pub fn main_sections() -> Vec<Tree> {
    };
    let mut sections = updates_section().into_iter().collect::<Vec<_>>();
    sections.extend([
-      column(0.0, vec![support]),
       section("Rusty", vec![
          table_row(
             Some(ICON_RUSTY),
@@ -693,7 +673,7 @@ pub fn main_sections() -> Vec<Tree> {
             None,
             Some(Press::OpenSite),
          ),
-         table_row(Some(ICON_LINK), "License", Some("EUPL-1.2"), None, None),
+         table_row(Some(ICON_LINK), "License", Some("GPL-3.0"), None, Some(Press::OpenLicense)),
          table_row(Some(ICON_GLOBE), "Based on", Some("Sunbird (sunbird.tools)"), None, None),
       ]),
       section("Versions", vec![
@@ -704,11 +684,7 @@ pub fn main_sections() -> Vec<Tree> {
          table_row(
             Some(ICON_RELOAD),
             "Reload Discord",
-            Some(if cfg!(target_os = "android") {
-               "Restarts Discord in place."
-            } else {
-               "Closes Discord; open it again from its icon."
-            }),
+            Some("Restarts Discord in place."),
             None,
             Some(Press::Show(Overlay::ConfirmReload(ReloadFor::Plugins))),
          ),
@@ -819,12 +795,44 @@ pub fn plugins_sections(plugins: &[PluginInfo], filters: &Filters, search: &str)
    } else {
       cards.extend(shown.into_iter().map(|(index, plugin)| installed_card(index, plugin)));
    }
-   vec![
-      search_bar(Field::SearchPlugins, search, FilterPage::Plugins),
+   let mut sections = vec![search_bar(Field::SearchPlugins, search, FilterPage::Plugins)];
+   sections.extend(reload_banner());
+   sections.extend([
       card_list("", cards),
       // Room under the last card for the add button.
       spacer_block(72.0),
-   ]
+   ]);
+   sections
+}
+
+/// Valenced's "Reload to apply changes" card, while plugin changes wait on a
+/// reload the user put off.
+fn reload_banner() -> Option<Tree> {
+   let pending = phoenix_runtime::pending_restart().len();
+   if pending == 0 {
+      return None;
+   }
+   let note = if pending == 1 {
+      "1 plugin change will apply after a reload.".to_owned()
+   } else {
+      format!("{pending} plugin changes will apply after a reload.")
+   };
+   Some(column(0.0, vec![surface(
+      vec![
+         label("Reload to apply changes", 18.0, 700, Color::Text.argb()),
+         text_fill(&note, 15.0, 400, Color::Muted.argb()),
+         button(
+            "Reload now",
+            Some(ICON_RELOAD),
+            Variant::Primary,
+            true,
+            Press::Confirm(Overlay::ConfirmReload(ReloadFor::Restart)),
+         ),
+      ],
+      16.0,
+      10.0,
+      16.0,
+   )]))
 }
 
 /// Rusty's built-in telemetry blocker, as a plugin card with its switch,
@@ -1191,7 +1199,7 @@ pub fn advanced_sections(repo_draft: &str, install_draft: &str) -> Vec<Tree> {
       let detail = match &repo.state {
          Fetch::Loaded(listed) if listed.len() == 1 => "1 plugin".to_owned(),
          Fetch::Loaded(listed) => format!("{} plugins", listed.len()),
-         Fetch::Failed(_) => "Didn't load".to_owned(),
+         Fetch::Failed(err) => format!("Didn't load: {err}"),
          Fetch::Unfetched | Fetch::Loading => "Loading...".to_owned(),
       };
       let trailing = inline(8.0, vec![
@@ -1222,7 +1230,16 @@ pub fn advanced_sections(repo_draft: &str, install_draft: &str) -> Vec<Tree> {
             InputKind::Text,
          ),
          add,
-      ]),
+      ]
+      .into_iter()
+      .chain(
+         super::REPO_ERROR
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_deref()
+            .map(|why| text_fill(why, 14.0, 500, Color::Error.argb())),
+      )
+      .collect()),
       section("Repositories", repo_rows),
       section("Updates", vec![
          table_row(
@@ -1231,6 +1248,13 @@ pub fn advanced_sections(repo_draft: &str, install_draft: &str) -> Vec<Tree> {
             Some("Check repositories and apply plugin updates after startup."),
             Some(switch(update::auto_update(), Press::ToggleAutoUpdate)),
             Some(Press::ToggleAutoUpdate),
+         ),
+         table_row(
+            None,
+            "Skip on metered networks",
+            Some("Leave automatic updates for later while on mobile data or a hotspot."),
+            Some(switch(update::skip_metered(), Press::ToggleSkipMetered)),
+            Some(Press::ToggleSkipMetered),
          ),
          table_row(
             Some(ICON_RELOAD),
@@ -2300,20 +2324,35 @@ pub fn overlay(overlay: Overlay, plugins: &[PluginInfo], filters: &Filters) -> O
             ],
          ))
       },
+      Overlay::ConfirmReload(ReloadFor::Restart) => {
+         let names = phoenix_runtime::pending_restart()
+            .iter()
+            .map(|name| display_name(name))
+            .collect::<Vec<_>>()
+            .join(", ");
+         Some(alert(
+            "Reload Required",
+            vec![confirm_text(
+               "The following plugins require a reload to apply changes: ",
+               &names,
+               "",
+            )],
+            vec![
+               alert_button("Reload", Variant::Destructive, Press::Confirm(overlay)),
+               alert_button("Not now", Variant::Secondary, Press::CloseOverlay),
+            ],
+         ))
+      },
       Overlay::ConfirmReload(reason) => {
          let what = match reason {
             ReloadFor::Colors => "The new colors reach every screen",
             ReloadFor::Icons => "The new icons reach every screen",
             ReloadFor::Font => "The new font reaches every screen",
             ReloadFor::Theming => "Theme changes reach every screen",
-            ReloadFor::Plugins => "Discord and every plugin start fresh",
+            ReloadFor::Plugins | ReloadFor::Restart => "Discord and every plugin start fresh",
          };
          let when = if reason == ReloadFor::Plugins { "." } else { " once Discord reloads." };
-         let how = if cfg!(target_os = "android") {
-            format!("{when} Reload now?")
-         } else {
-            format!("{when} Discord closes now, open it again from its icon.")
-         };
+         let how = format!("{when} Reload now?");
          Some(alert(
             "Reload Discord?",
             vec![confirm_text(what, "", &how)],

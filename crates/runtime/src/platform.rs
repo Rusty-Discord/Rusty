@@ -949,6 +949,13 @@ pub trait Platform: Sync {
       None
    }
 
+   /// Whether the device is on a metered connection (mobile data, a
+   /// hotspot), where automatic plugin updates can wait. False where the
+   /// platform can't tell.
+   fn metered(&self) -> bool {
+      false
+   }
+
    /// What replaces the running loader with the site's newer one.
    fn loader_updates(&self) -> LoaderUpdates {
       LoaderUpdates::ByHand

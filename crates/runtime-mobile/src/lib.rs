@@ -39,9 +39,14 @@ pub fn relaunch() -> Result<(), String> {
    }
    #[cfg(not(target_os = "android"))]
    {
-      // SAFETY: signals this process only. SIGKILL skips Discord's teardown,
-      // which could hang or report a crash.
-      unsafe { libc::kill(libc::getpid(), libc::SIGKILL) };
+      // Discord's own Updates.restart reloads it in place, as after an
+      // over-the-air update. Only when that fails does Discord close.
+      if let Err(err) = themes::restart() {
+         log::warn!("relaunch: Updates.restart failed ({err}), closing Discord");
+         // SAFETY: signals this process only. SIGKILL skips Discord's
+         // teardown, which could hang or report a crash.
+         unsafe { libc::kill(libc::getpid(), libc::SIGKILL) };
+      }
       Ok(())
    }
 }
@@ -146,6 +151,13 @@ impl Platform for Mobile {
       return fetch::send(request);
       #[cfg(target_os = "ios")]
       return foundation::send(request);
+   }
+
+   fn metered(&self) -> bool {
+      #[cfg(target_os = "android")]
+      return install::metered();
+      #[cfg(target_os = "ios")]
+      return foundation::metered();
    }
 
    fn query(&self, database: &Path, sql: &str, args: &[String]) -> Result<Rows, StoreError> {

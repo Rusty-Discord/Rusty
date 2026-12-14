@@ -15,9 +15,11 @@ use phoenix_wire::Value;
 use crate::settings::{
    Field,
    Job,
+   Overlay,
    Page,
    PageKind,
    Press,
+   ReloadFor,
    Settings,
    Slot,
    TITLE,
@@ -330,10 +332,19 @@ impl Settings {
                },
                _ => Vec::new(),
             };
+            let was_empty = self.draft(field).trim().is_empty();
+            let now_empty = draft.trim().is_empty();
             self.drafts.insert(field, draft);
-            // The search bars filter as they change, and the Add repository
-            // button dims while its field is empty.
-            if matches!(field, Field::SearchPlugins | Field::SearchBrowse) {
+            // The search bars filter as they change, and the Add buttons dim
+            // while their field is empty, so they redraw when it fills or
+            // empties.
+            let dims = matches!(
+               field,
+               Field::AddRepo | Field::IconPack | Field::EmojiPack | Field::FontUrl
+            );
+            if matches!(field, Field::SearchPlugins | Field::SearchBrowse)
+               || (dims && was_empty != now_empty)
+            {
                ops.extend(self.rerender_all(None));
             }
             ops
@@ -349,6 +360,7 @@ impl Settings {
          | Job::Press(
             Press::PickFile
             | Press::OpenSite
+            | Press::OpenLicense
             | Press::GetIpa
             | Press::OpenManager
             | Press::Measure
@@ -492,12 +504,16 @@ impl Settings {
             | Press::ToggleRepo(_)
             | Press::ToggleHeld(_)
             | Press::ToggleAutoUpdate
+            | Press::ToggleSkipMetered
             | Press::ToggleTelemetry
             | Press::ToggleCapture),
          ) => self.rerender_all(Some(press)),
          Job::Press(Press::Back) => {
             self.overlay = None;
-            self.close_top()
+            let leaving = self.screen.as_ref().and_then(|screen| screen.stack.last()).map(|page| page.kind);
+            let mut ops = self.close_top();
+            ops.extend(self.offer_restart_after(leaving));
+            ops
          },
          Job::NavigateTo(index) => {
             self.overlay = None;
@@ -508,11 +524,30 @@ impl Settings {
                .is_some_and(|screen| !screen.stack.is_empty())
                && self.page_index() > index
             {
+               let leaving = self.screen.as_ref().and_then(|screen| screen.stack.last()).map(|page| page.kind);
                ops.extend(self.close_top());
+               ops.extend(self.offer_restart_after(leaving));
             }
             ops
          },
       }
+   }
+
+   /// Asks to reload after leaving a plugin's settings, when a change there
+   /// applies only then.
+   fn offer_restart_after(&mut self, left: Option<PageKind>) -> Vec<Op> {
+      let Some(PageKind::Plugin(index)) = left else {
+         return Vec::new();
+      };
+      let pending = self
+         .plugins
+         .get(index)
+         .is_some_and(|plugin| phoenix_runtime::pending_restart().contains(&plugin.name));
+      if !pending || self.overlay.is_some() {
+         return Vec::new();
+      }
+      self.overlay = Some(Overlay::ConfirmReload(ReloadFor::Restart));
+      self.rerender_all(None)
    }
 
    /// Closes the open sheet or dialog, then opens `kind` over the top page.

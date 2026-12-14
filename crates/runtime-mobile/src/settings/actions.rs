@@ -69,8 +69,16 @@ pub fn act(job: &Job) {
    }
 }
 
+/// Why the last Add repository failed, shown under its field.
+fn repo_error(message: Option<String>) {
+   *super::REPO_ERROR.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = message;
+}
+
 fn submit(field: Field) {
    let Some(draft) = settings().drafts.remove(&field) else {
+      if field == Field::AddRepo {
+         repo_error(Some("Type or paste a repository link first.".to_owned()));
+      }
       return;
    };
    let input = draft.trim();
@@ -108,8 +116,12 @@ fn submit(field: Field) {
       },
       Field::AddRepo if !input.is_empty() => {
          match repos::add(input) {
-            Ok(url) => toast(&format!("Added {}", repos::label(&url))),
+            Ok(url) => {
+               repo_error(None);
+               toast(&format!("Added {}", repos::label(&url)));
+            },
             Err(err) => {
+               repo_error(Some(format!("Couldn't add it: {err}")));
                toast(&format!("Couldn't add the repository: {err}"));
                // Keep what was typed, to fix it.
                settings().drafts.insert(field, draft);
@@ -145,9 +157,9 @@ fn submit(field: Field) {
          };
          phoenix_runtime::set_setting(&plugin.name, &setting.key, value);
       },
+      Field::AddRepo => repo_error(Some("Type or paste a repository link first.".to_owned())),
       Field::Eval
       | Field::Install
-      | Field::AddRepo
       | Field::SearchPlugins
       | Field::SearchBrowse
       | Field::IconPack
@@ -183,6 +195,11 @@ fn press(pressed: Press) {
       Press::Toggle(index) => {
          if let Some(plugin) = plugin(index) {
             phoenix_runtime::set_enabled(&plugin.name, !plugin.state.is_on());
+            // A plugin that applies only after a reload asks for one now;
+            // Not now leaves the Plugins page's banner.
+            if phoenix_runtime::needs_restart_to_apply(&plugin.name) {
+               ask_reload(ReloadFor::Restart);
+            }
          }
       },
       Press::Reload(index) => {
@@ -232,6 +249,11 @@ fn press(pressed: Press) {
       Press::RefreshRepos => {
          repos::fetch_all(true);
          toast("Refreshing repositories");
+         // With automatic updates on, a refresh also brings in what the
+         // repositories now have, like Check for updates.
+         if phoenix_runtime::update::auto_update() {
+            phoenix_runtime::update::check_now();
+         }
       },
       Press::MoveRepo(index, up) => {
          if let Some(repo) = repos::list().into_iter().nth(index)
@@ -295,6 +317,13 @@ fn press(pressed: Press) {
             phoenix_runtime::update::set_auto_update(!phoenix_runtime::update::auto_update())
          {
             toast(&format!("Couldn't change automatic updates: {err}"));
+         }
+      },
+      Press::ToggleSkipMetered => {
+         if let Err(err) =
+            phoenix_runtime::update::set_skip_metered(!phoenix_runtime::update::skip_metered())
+         {
+            toast(&format!("Couldn't change that: {err}"));
          }
       },
       Press::CopyId(index) => {
@@ -401,6 +430,12 @@ fn press(pressed: Press) {
       Press::OpenSite => {
          if let Err(err) = crate::picker::open(phoenix_runtime::update::SITE) {
             log::error!("opening {}: {err}", phoenix_runtime::update::SITE);
+         }
+      },
+      Press::OpenLicense => {
+         let url = format!("{}/blob/main/LICENSE.txt", phoenix_runtime::update::SITE);
+         if let Err(err) = crate::picker::open(&url) {
+            log::error!("opening {url}: {err}");
          }
       },
       Press::ToggleStaff => {
@@ -554,6 +589,7 @@ fn confirm(overlay: Overlay) {
          }
       },
       Overlay::ConfirmReload(_) => {
+         phoenix_runtime::clear_pending_restart();
          if let Err(err) = crate::relaunch() {
             toast(&format!("Couldn't reload Discord: {err}"));
          }

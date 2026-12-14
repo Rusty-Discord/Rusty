@@ -992,6 +992,7 @@ pub fn check() {
 /// When the last update check answered, as seconds since the Unix epoch.
 static LAST_CHECKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 const AUTO_OFF_FILE: &str = "auto-update-off";
+const SKIP_METERED_FILE: &str = "skip-metered";
 
 /// Seconds since the Unix epoch of the last update check this start, if any.
 #[must_use]
@@ -1022,6 +1023,50 @@ pub fn set_auto_update(on: bool) -> Result<(), crate::Error> {
    result.map_err(|source| crate::Error::Io { path, source })?;
    crate::refresh_settings();
    Ok(())
+}
+
+/// Whether automatic plugin updates wait while the connection is metered.
+#[must_use]
+pub fn skip_metered() -> bool {
+   crate::state().is_some_and(|state| state.home.join(SKIP_METERED_FILE).exists())
+}
+
+pub fn set_skip_metered(on: bool) -> Result<(), crate::Error> {
+   let state = crate::state().ok_or(crate::Error::NotStarted)?;
+   let path = state.home.join(SKIP_METERED_FILE);
+   let result = if on {
+      std::fs::write(&path, b"")
+   } else {
+      match std::fs::remove_file(&path) {
+         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+         other => other,
+      }
+   };
+   result.map_err(|source| crate::Error::Io { path, source })?;
+   crate::refresh_settings();
+   Ok(())
+}
+
+/// Whether updates found now apply on their own: automatic updates are on,
+/// and the connection isn't metered when the user asked to skip those.
+fn applies_on_its_own() -> bool {
+   if !auto_update() {
+      return false;
+   }
+   let metered = skip_metered() && crate::platform().is_some_and(|platform| platform.metered());
+   if metered {
+      log::info!("update: on a metered connection, leaving updates for later");
+   }
+   !metered
+}
+
+/// Whether `update` is one [`apply`] brings in by itself: plugins, or a
+/// loader the platform replaces in-app.
+fn applies_by_itself(update: &Update) -> bool {
+   match update.loader {
+      Some(_) => loader_updates().in_app(),
+      None => !update.plugins.is_empty(),
+   }
 }
 
 /// [`query`], logging when it finds nothing.
@@ -1068,12 +1113,7 @@ pub fn check_and_notify() {
       // Plugins update on their own unless the user turned that off, and so
       // does Rusty where it can replace itself in-app (Android). Elsewhere a
       // newer Rusty comes as a new IPA, which the notice points to.
-      let in_app = loader_updates().in_app();
-      let wanted = match update.loader {
-         Some(_) => in_app,
-         None => !update.plugins.is_empty(),
-      };
-      if auto_update() && wanted {
+      if applies_by_itself(&update) && applies_on_its_own() {
          apply();
       } else {
          announce(&update);
@@ -1093,7 +1133,13 @@ pub fn check_now() {
       match query_logged() {
          Ok(Some(update)) => {
             drop(slot);
-            announce(&update);
+            // A check by hand applies what it finds too when updates are
+            // automatic, like the one at startup.
+            if applies_by_itself(&update) && applies_on_its_own() {
+               apply();
+            } else {
+               announce(&update);
+            }
          },
          Ok(None) => {
             let (line, toast) = loader_updates().development_note().map_or_else(

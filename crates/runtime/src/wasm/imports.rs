@@ -1498,10 +1498,6 @@ impl<T: Send> discord_write::HostWithStore<T> for HasSelf<Guest> {
       .ok_or("no thread")?
    }
 
-   async fn mark_read(_accessor: &Accessor<T, Self>, _guilds: Vec<u64>) -> Result<(), String> {
-      Err("marking servers read is desktop only".to_owned())
-   }
-
    async fn authorize(
       accessor: &Accessor<T, Self>,
       client_id: u64,
@@ -2703,10 +2699,6 @@ impl ui::Host for Guest {
          .table
          .push(Mounted::Shortcut(id))
          .map_err(|_| ui::UiError::Failed)
-   }
-
-   fn hook_voice_join_requests(&mut self, _tag: u32) -> Result<Resource<Mounted>, ui::UiError> {
-      Err(ui::UiError::NotOnThisPlatform)
    }
 
    fn add_double_tap(&mut self, tag: u32) -> Result<Resource<Mounted>, ui::UiError> {

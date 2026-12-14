@@ -156,6 +156,9 @@ enum Overlay {
    ConfirmUnsafe(Listing),
 }
 
+/// Why the last Add repository failed, shown under its field until one works.
+static REPO_ERROR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
 /// What the plugin scanner found in the install it last blocked.
 static BLOCKED: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
@@ -167,6 +170,9 @@ pub enum ReloadFor {
    Font,
    Theming,
    Plugins,
+   /// Plugins whose change applies only after a reload, by
+   /// [`phoenix_runtime::pending_restart`].
+   Restart,
 }
 
 /// Plugins are named by their index in [`phoenix_runtime::plugins`] as of the
@@ -222,6 +228,8 @@ enum Press {
    /// Lets a plugin update, or keeps it at its version.
    ToggleHeld(usize),
    ToggleAutoUpdate,
+   /// Whether automatic updates wait while the connection is metered.
+   ToggleSkipMetered,
    ToggleFilter(PluginFilter),
    ToggleMatchAll,
    Sort(PluginSort),
@@ -278,6 +286,8 @@ enum Press {
    ApplyUpdate,
    /// The site, to get the update [`crate::update`] found.
    OpenSite,
+   /// Opens Rusty's license on GitHub.
+   OpenLicense,
    /// Rusty Manager, which installs Rusty's updates on Android.
    OpenManager,
    /// The Discord channel new IPAs are posted in, for iOS updates.

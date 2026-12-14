@@ -966,6 +966,34 @@ pub fn cancel_restart(name: &str) {
       .remove(name);
 }
 
+/// The plugins waiting on a restart for a change, without taking them.
+#[must_use]
+pub fn pending_restart() -> Vec<String> {
+   RESTART_PENDING
+      .lock()
+      .unwrap_or_else(std::sync::PoisonError::into_inner)
+      .iter()
+      .cloned()
+      .collect()
+}
+
+/// Forgets the plugins waiting on a restart, as one starts.
+pub fn clear_pending_restart() {
+   RESTART_PENDING
+      .lock()
+      .unwrap_or_else(std::sync::PoisonError::into_inner)
+      .clear();
+}
+
+/// Whether plugin `name` declares that its switch and settings apply only
+/// after Discord restarts.
+#[must_use]
+pub fn needs_restart_to_apply(name: &str) -> bool {
+   plugins()
+      .iter()
+      .any(|plugin| plugin.name == name && plugin.header.restart)
+}
+
 /// Offers to restart Discord for the plugins changed since the last offer.
 /// Platforms call it when the user leaves Sunbird's settings.
 pub fn offer_pending_restart() {

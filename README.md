@@ -6,7 +6,7 @@
 
 A Discord client mod for Android and iOS, built on Discord's native Phoenix client.
 
-[Releases](https://github.com/Rusty-Discord/Rusty/releases/latest) · [Rusty Manager](https://github.com/Rusty-Discord/rusty-manager/releases/latest) · [Docs](https://rusty-discord.github.io/Rusty/) · [Plugin docs](docs/plugins/README.md) · [Plugin API](crates/runtime/phoenix.d.ts) · [License](LICENSE)
+[Releases](https://github.com/Rusty-Discord/Rusty/releases/latest) · [Rusty Manager](https://github.com/Rusty-Discord/rusty-manager/releases/latest) · [Docs](https://rusty-discord.github.io/Rusty/) · [Plugin docs](docs/plugins/README.md) · [Plugin API](crates/runtime/phoenix.d.ts) · [License](LICENSE.txt)
 
 </div>
 
@@ -60,4 +60,4 @@ The desktop crates come from Sunbird and are not built or supported by Rusty.
 
 Report bugs in [GitHub Issues](https://github.com/Rusty-Discord/Rusty/issues). Include your platform, the Rusty version shown in Settings → Rusty, the plugin involved if there is one, and what you did before it happened. Remove tokens and private messages from any logs first.
 
-<sub>Licensed under [EUPL-1.2](LICENSE), like Sunbird, whose authors keep their copyright. Not affiliated with Discord.</sub>
+<sub>Licensed under [GPL-3.0](LICENSE.txt). Based on Sunbird, whose authors keep their copyright. Not affiliated with Discord.</sub>

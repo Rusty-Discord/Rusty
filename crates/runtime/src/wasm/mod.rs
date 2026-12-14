@@ -92,6 +92,7 @@ use crate::{
    PluginInfo,
    PluginPlatform,
    PluginState,
+   Setting,
    permissions::{
       Permission,
       Permissions,

@@ -38,6 +38,40 @@ unsafe extern "C" {
 #[link(name = "Foundation", kind = "framework")]
 unsafe extern "C" {}
 
+#[link(name = "SystemConfiguration", kind = "framework")]
+unsafe extern "C" {
+   fn SCNetworkReachabilityCreateWithName(
+      allocator: *const c_void,
+      nodename: *const c_char,
+   ) -> *mut c_void;
+   fn SCNetworkReachabilityGetFlags(target: *mut c_void, flags: *mut u32) -> u8;
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+   fn CFRelease(object: *mut c_void);
+}
+
+/// `kSCNetworkReachabilityFlagsIsWWAN`: the route goes over cellular data.
+const REACHABLE_OVER_CELLULAR: u32 = 1 << 18;
+
+/// Whether the device reaches the internet over cellular data, which iOS
+/// counts as metered. False when it can't say.
+pub fn metered() -> bool {
+   // SAFETY: a NUL-terminated host name; the reachability object is released
+   // below, and `flags` outlives the call.
+   unsafe {
+      let target = SCNetworkReachabilityCreateWithName(std::ptr::null(), c"github.com".as_ptr());
+      if target.is_null() {
+         return false;
+      }
+      let mut flags = 0u32;
+      let read = SCNetworkReachabilityGetFlags(target, &raw mut flags) != 0;
+      CFRelease(target);
+      read && flags & REACHABLE_OVER_CELLULAR != 0
+   }
+}
+
 /// `objc_msgSend` cast to one method's signature, which arm64 requires since
 /// it passes no argument count.
 macro_rules! send {

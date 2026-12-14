@@ -33,6 +33,8 @@ const FILE: Class = class!(java::io::File);
 const FLAG_ACTIVITY_NEW_TASK: i32 = 0x1000_0000;
 const PACKAGE_MANAGER: Class = class!(android::content::pm::PackageManager);
 const COMPONENT_NAME: Class = class!(android::content::ComponentName);
+const OBJECT: Class = class!(java::lang::Object);
+const CONNECTIVITY_MANAGER: Class = class!(android::net::ConnectivityManager);
 
 /// The app's real `files` directory from `Application.getFilesDir()`, which
 /// matches Android's `FileProvider` `<files-path>` root on both internal
@@ -306,4 +308,54 @@ unsafe fn failure(env: *mut JNIEnv, what: &str) -> String {
    // SAFETY: forwarded from the caller.
    unsafe { jvm::take_exception(env) }
       .map_or_else(|| what.to_owned(), |thrown| format!("{what}: {thrown}"))
+}
+
+/// Whether the active network is metered (mobile data, a hotspot), from
+/// `ConnectivityManager.isActiveNetworkMetered`. False when Android can't say.
+pub fn metered() -> bool {
+   let Some(env) = jvm::env() else {
+      return false;
+   };
+   // SAFETY: `env` is this thread's, and every reference made here is local
+   // to the frame popped below. Each call's exception is checked before its
+   // result is used.
+   unsafe {
+      if jni!(env, PushLocalFrame, 16) != 0 {
+         return false;
+      }
+      let result = application(env).and_then(|app| {
+         let app_class = jni!(env, GetObjectClass, app);
+         let get_service = method(
+            env,
+            app_class,
+            c"getSystemService",
+            signature!((STRING) -> OBJECT),
+         )?;
+         let name = jni!(env, NewStringUTF, c"connectivity".as_ptr());
+         let manager = checked(
+            env,
+            jni!(
+               env,
+               CallObjectMethodA,
+               app,
+               get_service,
+               [jvalue { l: name }].as_ptr()
+            ),
+            "no connectivity service",
+         )?;
+         let is_metered = method(
+            env,
+            CONNECTIVITY_MANAGER.find(env)?,
+            c"isActiveNetworkMetered",
+            signature!(() -> boolean),
+         )?;
+         let metered = jni!(env, CallBooleanMethodA, manager, is_metered, ptr::null());
+         if jni!(env, ExceptionCheck) {
+            return Err(failure(env, "isActiveNetworkMetered failed"));
+         }
+         Ok(metered != 0)
+      });
+      jni!(env, PopLocalFrame, ptr::null_mut());
+      result.inspect_err(|err| log::warn!("metered: {err}")).unwrap_or(false)
+   }
 }

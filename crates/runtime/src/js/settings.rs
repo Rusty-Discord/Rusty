@@ -67,6 +67,9 @@ impl Engine {
                .get(plugin)
                .and_then(|list| list.iter().find(|definition| definition.key == key))
                .and_then(|definition| {
+                  if definition.restart {
+                     crate::request_restart(plugin);
+                  }
                   Some((definition.on_change.clone()?, definition.kind.current(Some(&value))))
                });
             registry
@@ -123,6 +126,9 @@ pub struct Definition<'js> {
    pub kind:        Kind<'js>,
    /// A text setting edited over several lines.
    pub multiline:   bool,
+   /// `restart: true`: a change applies after Discord restarts, which the
+   /// settings page offers when the user leaves it.
+   pub restart:     bool,
    on_change:       Option<Function<'js>>,
 }
 
@@ -400,6 +406,7 @@ fn define<'js>(
          multiline: spec
             .get::<_, Option<bool>>("multiline")?
             .unwrap_or_default(),
+         restart: spec.get::<_, Option<bool>>("restart")?.unwrap_or_default(),
          on_change: spec.get("onChange")?,
          kind,
          key,
