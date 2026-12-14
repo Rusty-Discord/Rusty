@@ -669,6 +669,7 @@ fn add_contribution<'js>(
          .get::<_, Option<i32>>("priority")?
          .unwrap_or_default(),
       conditional,
+      paint: patches::Paint::Draw,
    });
    remover(
       ctx,

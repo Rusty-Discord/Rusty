@@ -270,6 +270,10 @@ enum Hook {
    UnignoreUser,
    /// Redraws an open page after the journal changed.
    Refresh,
+   /// The box and line behind a logged message.
+   Highlight,
+   /// The author name's color on a deleted message.
+   Author,
 }
 
 const CHANGES_LIMIT: usize = 50;
@@ -528,6 +532,8 @@ thread_local! {
    static HISTORY: RefCell<Option<Decorator>> = const { RefCell::new(None) };
    static DELETED: RefCell<Option<Decorator>> = const { RefCell::new(None) };
    static TAG: RefCell<Option<Decorator>> = const { RefCell::new(None) };
+   static HIGHLIGHT: RefCell<Option<Decorator>> = const { RefCell::new(None) };
+   static AUTHOR: RefCell<Option<Decorator>> = const { RefCell::new(None) };
    static MENU: RefCell<Vec<Action>> = const { RefCell::new(Vec::new()) };
    static NAMES: RefCell<Names> = RefCell::new(Names::default());
    static IGNORED: RefCell<Vec<Target>> = const { RefCell::new(Vec::new()) };
@@ -1245,8 +1251,8 @@ fn unmark_deleted(id: u64) {
    save();
 }
 
-fn decorators() -> [&'static std::thread::LocalKey<RefCell<Option<Decorator>>>; 3] {
-   [&HISTORY, &DELETED, &TAG]
+fn decorators() -> [&'static std::thread::LocalKey<RefCell<Option<Decorator>>>; 5] {
+   [&HISTORY, &DELETED, &TAG, &HIGHLIGHT, &AUTHOR]
 }
 
 fn redraw(id: u64) {
@@ -1916,12 +1922,22 @@ impl Plugin for MessageLogger {
          Ok(tag) => TAG.set(Some(tag)),
          Err(err) => write(Level::Warn, &format!("message header is unavailable ({err:?})")),
       }
+      // The box and line, and the name's own color, like Valenced draws them. Phones only;
+      // hosts from before them refuse these.
+      match decorate(Hook::Highlight.into(), Decoration::MessageHighlight.name(), 1) {
+         Ok(highlight) => HIGHLIGHT.set(Some(highlight)),
+         Err(err) => write(Level::Info, &format!("message highlights are unavailable ({err:?})")),
+      }
+      match decorate(Hook::Author.into(), Decoration::MessageAuthor.name(), 1) {
+         Ok(author) => AUTHOR.set(Some(author)),
+         Err(err) => write(Level::Info, &format!("author colors are unavailable ({err:?})")),
+      }
       let menu = [
          add_menu_row(Hook::ViewHistory, "View edit history", "PaperClock", false),
          add_menu_row(Hook::ViewLogged, "View logged message", "PaperClock", false),
          add_menu_row(Hook::CompareEdits, "Compare edits", "Transcript", false),
-         add_menu_row(Hook::RemoveEdits, "Remove edit history", "Trash", true),
-         add_menu_row(Hook::RemoveLogged, "Remove logged message", "Trash", true),
+         add_menu_row(Hook::RemoveEdits, "Remove edit history", "Trash", false),
+         add_menu_row(Hook::RemoveLogged, "Remove logged message", "Trash", false),
          add_menu_row(Hook::IgnoreUser, "Ignore this user in logger", "UserWarning", false),
          add_menu_row(Hook::UnignoreUser, "Stop ignoring this user in logger", "EyePlus", false),
       ];
@@ -2100,30 +2116,70 @@ impl Plugin for MessageLogger {
             })
          },
          Hook::Deleted => {
-            let at = entry.deleted_at.filter(|_| retained)?;
-            // Phoenix colors the author and the text together.
-            let tint = options
-               .color_deleted_username
-               .then(|| colors.argb(ColorSlot::DeletedMessage));
-            let text = if options.message_style == MessageStyle::Highlight {
-               if options.show_deleted_time {
-                  format!("Deleted · {}", options.clock(at))
-               } else {
-                  "Deleted".to_owned()
-               }
-            } else {
-               String::new()
-            };
-            if text.is_empty() && tint.is_none() {
+            // The note under the message, like Discord's AutoMod footer: "Deleted" or "Edited".
+            // The deletion time goes here too, as phones have no edited label to put it in.
+            let highlight = options.message_style == MessageStyle::Highlight;
+            if let Some(at) = entry.deleted_at.filter(|_| retained) {
+               let text = match (highlight, options.show_deleted_time) {
+                  (true, true) => format!("Deleted · {}", options.clock(at)),
+                  (true, false) => "Deleted".to_owned(),
+                  (false, _) => String::new(),
+               };
+               // The text in the deleted color; the name gets its own color from `Author`.
+               return Some(Rendered {
+                  pieces: vec![Piece {
+                     text,
+                     color: Some(colors.argb(ColorSlot::DeletedHighlight)),
+                     icons: Vec::new(),
+                  }],
+                  tint:   Some(colors.argb(ColorSlot::DeletedMessage)),
+               });
+            }
+            if !highlight || entry.changes.is_empty() || !options.show_inline_edits {
                return None;
             }
+            let text = match entry.changes.last().filter(|_| options.show_edit_time) {
+               Some(change) => format!("Edited · {}", options.clock(change.at)),
+               None => "Edited".to_owned(),
+            };
             Some(Rendered {
                pieces: vec![Piece {
                   text,
-                  color: Some(colors.argb(ColorSlot::DeletedHighlight)),
+                  color: Some(colors.argb(ColorSlot::EditedHighlight)),
                   icons: Vec::new(),
                }],
-               tint,
+               tint:   None,
+            })
+         },
+         Hook::Highlight => {
+            if options.message_style == MessageStyle::Text {
+               return None;
+            }
+            let slot = if retained {
+               ColorSlot::DeletedHighlight
+            } else if !entry.changes.is_empty() && options.show_inline_edits {
+               ColorSlot::EditedHighlight
+            } else {
+               return None;
+            };
+            Some(Rendered {
+               pieces: Vec::new(),
+               tint:   Some(colors.argb(slot)),
+            })
+         },
+         Hook::Author => {
+            if !retained {
+               return None;
+            }
+            // No alpha keeps Discord's color for the name while the text is red.
+            let tint = if options.color_deleted_username {
+               colors.argb(ColorSlot::DeletedName)
+            } else {
+               0
+            };
+            Some(Rendered {
+               pieces: Vec::new(),
+               tint:   Some(tint),
             })
          },
          Hook::Tag => {
@@ -2268,10 +2324,9 @@ impl Plugin for MessageLogger {
       let options = opts();
       if matches!(tag, Hook::IgnoreUser | Hook::UnignoreUser) {
          let author = message.author().and_then(|author| author.id());
-         let me = STATE.with_borrow(|state| state.account);
-         return author.is_some_and(|author| {
-            Some(author) != me && ignored_target(Some(author)) == (tag == Hook::UnignoreUser)
-         });
+         // Also on your own messages, like Valenced.
+         return author
+            .is_some_and(|author| ignored_target(Some(author)) == (tag == Hook::UnignoreUser));
       }
       STATE.with_borrow(|state| {
          let Some(entry) = state

@@ -16,6 +16,7 @@ use crate::patches::{
    Draft,
    Handler,
    Outcome,
+   Paint,
    Patches,
    Place,
    RESULTS_CAP,
@@ -144,6 +145,19 @@ impl Patches {
             queue(Job::Evaluate(contribution.id, place.clone()));
          }
       }
+      // Highlights and author colors paint Phoenix's own nodes and draw none.
+      let painted = |paint: Paint| {
+         contributions
+            .iter()
+            .filter(|contribution| contribution.paint == paint)
+            .map(|contribution| contribution.id)
+            .collect::<Vec<_>>()
+      };
+      let (highlight_ids, author_ids) = (painted(Paint::Highlight), painted(Paint::Author));
+      let contributions = contributions
+         .into_iter()
+         .filter(|contribution| contribution.paint == Paint::Draw)
+         .collect::<Vec<_>>();
       let ids = contributions
          .iter()
          .map(|contribution| contribution.id)
@@ -203,8 +217,35 @@ impl Patches {
                _ => None,
             }
          });
-         if let Place::Message(message) = place {
-            self.set_tint(&message, tint, out);
+         if let Place::Message(message) = &place {
+            self.set_tint(message, tint, out);
+         }
+      }
+      if target == Target::Content
+         && let Place::Message(message) = &place
+      {
+         let tint_of = |ids: &[ContributionId]| {
+            if ids
+               .iter()
+               .any(|id| self.pending.contains(&(*id, place.clone())))
+            {
+               return None;
+            }
+            Some(ids.iter().find_map(|id| {
+               match self.results.get(&(*id, place.clone())) {
+                  Some(Outcome::Text(Some(rendered))) => rendered.tint,
+                  _ => None,
+               }
+            }))
+         };
+         let highlight = tint_of(&highlight_ids);
+         let author = tint_of(&author_ids);
+         let message = message.clone();
+         if let Some(color) = highlight {
+            self.set_highlight(&message, color, out);
+         }
+         if let Some(color) = author {
+            self.set_author_tint(&message, color, out);
          }
       }
    }

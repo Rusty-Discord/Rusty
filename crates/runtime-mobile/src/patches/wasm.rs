@@ -34,6 +34,7 @@ use phoenix_runtime::{
 use crate::patches::{
    Contribution,
    ContributionId,
+   Paint,
    Outcome,
    Place,
    Rendered,
@@ -146,7 +147,10 @@ fn take_down(owned: Owned) {
 /// Where phones draw `decoration`, if they do.
 const fn decorated(decoration: Decoration) -> Option<Target> {
    match decoration {
-      Decoration::MessageContent | Decoration::MessageContentMarkup => Some(Target::Content),
+      Decoration::MessageContent
+      | Decoration::MessageContentMarkup
+      | Decoration::MessageHighlight
+      | Decoration::MessageAuthor => Some(Target::Content),
       Decoration::MessageHeader => Some(Target::Timestamp),
       Decoration::MemberName => Some(Target::Member),
       Decoration::AuthorName => Some(Target::Author),
@@ -175,6 +179,11 @@ pub fn decorator_added(decorator: &WasmDecorator) {
       danger: false,
       priority: decorator.priority,
       conditional: false,
+      paint: match decorator.decoration {
+         Decoration::MessageHighlight => Paint::Highlight,
+         Decoration::MessageAuthor => Paint::Author,
+         _ => Paint::Draw,
+      },
    });
 }
 
@@ -212,6 +221,7 @@ pub fn tab_added(tab: &WasmTab) {
       danger:      false,
       priority:    tab.priority,
       conditional: false,
+      paint: Paint::Draw,
    });
 }
 
@@ -260,6 +270,7 @@ pub fn action_added(action: &WasmAction) -> Result<(), UiRefusal> {
       danger:      action.row.danger,
       priority:    action.priority,
       conditional: action.conditional,
+      paint: Paint::Draw,
    });
    Ok(())
 }
@@ -293,6 +304,7 @@ pub fn mount_button(
       danger: false,
       priority: 0,
       conditional: false,
+      paint: Paint::Draw,
    });
    Ok(())
 }

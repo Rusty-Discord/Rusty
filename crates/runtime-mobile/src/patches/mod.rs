@@ -29,6 +29,7 @@ mod slots;
 mod tabs;
 pub mod targets;
 pub mod tree;
+mod highlights;
 mod tints;
 pub mod wasm;
 mod worker;
@@ -134,6 +135,22 @@ pub struct Contribution {
    pub priority:    i32,
    /// Shown only where the plugin's `visible` says so.
    pub conditional: bool,
+   /// What its answers do. Only [`Paint::Draw`] contributions draw nodes.
+   pub paint:       Paint,
+}
+
+/// What a contribution's answer does at its target.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Paint {
+   /// Draws its pieces, and at [`Target::Content`] its tint colors the
+   /// author and the text.
+   #[default]
+   Draw,
+   /// At [`Target::Content`], its tint is the color of a box and a line
+   /// behind the message.
+   Highlight,
+   /// At [`Target::Content`], its tint is the author name's color.
+   Author,
 }
 
 /// What a contribution's nodes are about.
@@ -451,6 +468,14 @@ struct Patches {
    late:           Vec<Op>,
    /// Message text color plugins asked for, by message id.
    tints:          HashMap<String, i64>,
+   /// Author name colors plugins asked for, by message id. No alpha keeps
+   /// Phoenix's color.
+   author_tints:   HashMap<String, i64>,
+   /// Highlight colors plugins asked for, by message id.
+   highlights:     HashMap<String, i64>,
+   /// Message rows drawn highlighted: their message, and the props Phoenix
+   /// had there before.
+   lit_rows:       HashMap<i32, (String, Props)>,
    /// Phoenix's author and content text nodes: their message and props as
    /// Phoenix set them.
    texts:          HashMap<i32, (String, Props)>,

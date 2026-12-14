@@ -254,6 +254,16 @@ names! {
       /// tint mixes into the text's own color with its alpha as the share, and the author's name
       /// keeps its color.
       MessageText = "message-text",
+      /// A box and a line behind a message, on phones, the way Discord marks a message that
+      /// mentions you. The id is the message's. Pieces are not drawn: the tint is the line's
+      /// color, and the box is the same color, faint. Hosts from before it refuse it as
+      /// `not-found-in-this-build`.
+      MessageHighlight = "message-highlight",
+      /// The color of a message's author name, on phones. The id is the message's. Pieces are not
+      /// drawn: the tint colors the name, and a tint with no alpha keeps Discord's color even
+      /// when a `message-content` tint colors the text. Hosts from before it refuse it as
+      /// `not-found-in-this-build`.
+      MessageAuthor = "message-author",
       /// After a name in the member and DM lists. The id is the user's.
       MemberName = "member-name",
       /// After the author's name in message headers. The id is the user's.

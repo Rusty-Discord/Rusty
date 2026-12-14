@@ -1786,7 +1786,7 @@ fn redecorate(decoration: Decoration, id: Option<u64>) {
       | Decoration::MessageContentMarkup
       | Decoration::MessageText => accessories::redecorate(id),
       Decoration::ServerTooltip => server_tooltip::redecorate(id),
-      Decoration::ProfileSection => {},
+      Decoration::ProfileSection | Decoration::MessageHighlight | Decoration::MessageAuthor => {},
       Decoration::MemberName
       | Decoration::AuthorName
       | Decoration::ChannelStart

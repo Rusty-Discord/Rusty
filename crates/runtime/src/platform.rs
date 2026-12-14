@@ -248,6 +248,13 @@ pub enum Decoration {
    /// Under a message's content like [`Self::MessageContent`], its text
    /// taken as Discord markup in the message's server and channel.
    MessageContentMarkup,
+   /// A box and a line behind a message, in the tint, the way Discord marks a
+   /// message that mentions you. Phones only.
+   MessageHighlight,
+   /// The color of a message's author name, by message id. A tint with no
+   /// alpha keeps Discord's color even when a content tint colors the text.
+   /// Phones only.
+   MessageAuthor,
 }
 
 /// An icon a decoration draws, filled with `color` (32-bit ARGB). Phones show

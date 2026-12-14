@@ -155,6 +155,13 @@ impl RenderedAccessory {
    /// tint.
    fn of_message(decoration: Decoration, rendered: &Rendered, message_id: u64) -> Self {
       match decoration {
+         // Phones only: Desktop draws nothing for them.
+         Decoration::MessageHighlight | Decoration::MessageAuthor => {
+            Self {
+               priority: rendered.priority,
+               ..Self::default()
+            }
+         },
          Decoration::MessageText => {
             Self {
                priority: rendered.priority,

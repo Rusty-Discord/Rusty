@@ -250,6 +250,8 @@ impl Patches {
          }
          extra_deletes = self.drop_deleted(&deleted);
          self.track_texts(&ops, &created, &deleted);
+         let created_ids = created.keys().copied().collect::<Vec<_>>();
+         self.track_highlights(&created_ids);
 
          let mut named = created
             .keys()
@@ -296,6 +298,7 @@ impl Patches {
          && patch_ops.is_empty()
          && list_updates.is_empty()
          && !restored
+         && self.late.is_empty()
          && !self.rewrites(&ops, &slot_parents)
       {
          return None;
@@ -437,7 +440,7 @@ impl Patches {
          matches!(op, Op::Update { id, .. }
             if self.shown.contains_key(id) || self.static_tabs.contains(id))
       });
-      let recolors = !self.tints.is_empty()
+      let recolors = (!self.tints.is_empty() || !self.author_tints.is_empty())
          && ops.iter().any(|op| {
             matches!(op, Op::Create { id, .. } | Op::Update { id, .. } if self.tint_of(*id).is_some())
          });

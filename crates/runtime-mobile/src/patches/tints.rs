@@ -31,6 +31,11 @@ impl Patches {
          if *owner != message {
             continue;
          }
+         // An author name with a color of its own keeps it.
+         let tint = match self.author_tint_of(*id) {
+            Some(_) => continue,
+            None => tint,
+         };
          let props = tint.map_or_else(
             || {
                props
@@ -67,6 +72,9 @@ impl Patches {
    }
 
    pub fn tint_of(&self, id: i32) -> Option<i64> {
+      if let Some(author) = self.author_tint_of(id) {
+         return author;
+      }
       self
          .texts
          .get(&id)
