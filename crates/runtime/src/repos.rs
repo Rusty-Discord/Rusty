@@ -56,10 +56,9 @@ pub const SUNBIRD_PLUGINS: &str = "https://assets.sunbird.tools/plugins/index.js
 pub const COMMUNITY_PLUGINS: &str =
    "https://rusty-discord.github.io/rusty-community-plugins/index.json";
 /// Sunbird Plugins its index doesn't mark desktop-only, though everything they
-/// do is desktop-only: tweaks and hidden ids (`dm.nitro`, `composer.gift`,
-/// `dm.call`) only Desktop Phoenix has. On a phone they load and do nothing.
-const DESKTOP_IN_PRACTICE: [&str; 4] =
-   ["always-super", "hide-composer-buttons", "no-accidental-calls", "no-ads"];
+/// do is: `always-super` only takes the super-reactions tweak, which phones
+/// refuse. On a phone it loads and does nothing.
+const DESKTOP_IN_PRACTICE: [&str; 1] = ["always-super"];
 
 /// Where [`COMMUNITY_PLUGINS`] was before GitHub Pages served it. It still
 /// serves the same index, so installs that have it keep it (their plugins
